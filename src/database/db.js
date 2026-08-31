@@ -7,7 +7,7 @@ const mongoUri = process.env.MONGO_URI;
 mongoose.connect(mongoUri, {
     serverSelectionTimeoutMS: 15000
 })
-.then(() => console.log('🍃 MongoDB Atlas bağlantısı başarıyla kuruldu.'))
+.then(() => console.log('🍃 MongoDB bağlantısı başarıyla kuruldu.'))
 .catch(err => console.error('❌ MongoDB bağlantı hatası:', err));
 
 // 1. Kullanıcı Şeması

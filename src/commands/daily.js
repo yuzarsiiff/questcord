@@ -5,7 +5,7 @@ const { currency } = require('../config');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('daily')
-        .setDescription('Günlük ödülünü topla ve serini koru!'),
+        .setDescription('Collect your daily reward and maintain your streak!'),
 
     async execute(interaction) {
         await interaction.deferReply();
@@ -35,7 +35,7 @@ module.exports = {
                 const minutes = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
 
                 return interaction.editReply({
-                    content: `⏳ **Zaten Aldın!** Tekrar ödül almak için **${hours} saat ${minutes} dakika** beklemelisin.`
+                    content: `⏳ **Already Claimed!** You need to wait **${hours} hours ${minutes} minutes** before claiming again.`
                 });
             }
 
@@ -57,21 +57,21 @@ module.exports = {
 
             const embed = new EmbedBuilder()
                 .setColor(0xFEE75C)
-                .setTitle('🎁 Günlük Ödül Toplandı!')
-                .setDescription('Günlük bonusunu başarıyla aldın!')
+                                .setTitle('🎁 Daily Reward Claimed!')
+                .setDescription('You have successfully claimed your daily bonus!')
                 .addFields(
-                    { name: '🔥 Günlük Seri', value: `\`${userDoc.dailyStreak} Gün\``, inline: true },
-                    { name: '💰 Kazanılan Para', value: `\`+${totalCoins} ${currency?.symbol || 'QC'}\` *(Bonus: +${streakBonus})*`, inline: true },
-                    { name: '⭐ Kazanılan XP', value: `\`+${totalXp} XP\``, inline: true },
-                    { name: '💳 Yeni Bakiye', value: `\`${userDoc.coins.toLocaleString()} ${currency?.symbol || 'QC'}\``, inline: false }
+                    { name: '🔥 Daily Streak', value: `\`${userDoc.dailyStreak} Days\``, inline: true },
+                    { name: '💰 Coins Earned', value: `\`+${totalCoins} ${currency?.symbol || 'QC'}\` *(Bonus: +${streakBonus})*`, inline: true },
+                    { name: '⭐ XP Earned', value: `\`+${totalXp} XP\``, inline: true },
+                    { name: '💳 New Balance', value: `\`${userDoc.coins.toLocaleString()} ${currency?.symbol || 'QC'}\``, inline: false }
                 )
-                .setFooter({ text: 'Serini kaybetmemek için yarın tekrar gel!' })
+                .setFooter({ text: 'Come back tomorrow to keep your streak!' })
                 .setTimestamp();
 
             await interaction.editReply({ embeds: [embed] });
         } catch (error) {
-            console.error('❌ [Daily Mongo Hatası]:', error);
-            await interaction.editReply({ content: '❌ Günlük ödül alınırken bir hata oluştu.' });
+            console.error('❌ [Daily Error]:', error);
+            await interaction.editReply({ content: '❌ An error occurred while claiming your daily reward.' });
         }
     }
 };

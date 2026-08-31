@@ -3,14 +3,14 @@ const { Quest, RoleQuestTemplate, User } = require('../database/db');
 const { currency } = require('../config');
 
 const FALLBACK_QUESTS = [
-    { questType: 'messages', title: '💬 Sohbet Zamanı', description: 'Sunucuda 20 mesaj gönder', targetCount: 20, rewardCoins: 150, rewardXp: 50 },
-    { questType: 'games', title: '🎲 Şansını Dene', description: '5 kez mini oyun oyna (Blackjack, Slots, Coinflip)', targetCount: 5, rewardCoins: 250, rewardXp: 100 }
+    { questType: 'messages', title: '💬 Chat Time', description: 'Send 20 messages in the server', targetCount: 20, rewardCoins: 150, rewardXp: 50 },
+    { questType: 'games', title: '🎲 Try Your Luck', description: 'Play 5 mini games (Blackjack, Slots, Coinflip)', targetCount: 5, rewardCoins: 250, rewardXp: 100 }
 ];
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('quest')
-        .setDescription('Rollerinize özel günlük görevlerinizi görüntüler ve ödülleri toplar.'),
+        .setDescription('View your daily role-based quests and collect rewards.'),
 
     async execute(interaction) {
         await interaction.deferReply().catch(() => {});
@@ -48,8 +48,8 @@ module.exports = {
                             roleId: t.roleId,
                             assignedDate: today,
                             questType: t.questType,
-                            title: t.title || 'Günlük Görev',
-                            description: t.description || 'Görevi tamamla',
+                            title: t.title || 'Daily Quest',
+                            description: t.description || 'Complete the quest',
                             targetCount: Number(t.targetCount) || 10,
                             currentCount: 0,
                             rewardCoins: Number(t.rewardCoins) || 100,
@@ -97,16 +97,16 @@ module.exports = {
 
             const embed = new EmbedBuilder()
                 .setColor(0x5865F2)
-                .setAuthor({ name: `${user.username} - Günlük Rol Görevleri`, iconURL: user.displayAvatarURL({ size: 128 }) })
-                .setDescription(`Tamamlanan görevlerin ödülleri otomatik olarak bakiyenize eklenir.\n──────────────────────────────`)
+                .setAuthor({ name: `${user.username} - Daily Role Quests`, iconURL: user.displayAvatarURL({ size: 128 }) })
+                .setDescription(`Rewards for completed quests are automatically added to your balance.\n──────────────────────────────`)
                 .setTimestamp();
 
             userQuests.forEach(q => {
-                const titleText = q.title || 'Görev';
-                const descText = q.description || 'Açıklama belirtilmedi';
+                const titleText = q.title || 'Quest';
+                const descText = q.description || 'No description provided';
                 const current = Math.min(q.targetCount, Number(q.currentCount) || 0);
                 const isDone = q.completed || current >= q.targetCount;
-                const statusTag = isDone ? '✅ [TAMAMLANDI]' : `⏳ (${current}/${q.targetCount})`;
+                const statusTag = isDone ? '✅ [COMPLETED]' : `⏳ (${current}/${q.targetCount})`;
 
                 const filled = Math.min(10, Math.floor((current / q.targetCount) * 10));
                 const empty = 10 - filled;
@@ -116,20 +116,20 @@ module.exports = {
 
                 embed.addFields({
                     name: `${titleText} — ${statusTag}${roleBadge}`,
-                    value: `📝 ${descText}\n${bar} **${Math.floor((current / q.targetCount) * 100)}%**\n🎁 **Ödül:** +${q.rewardCoins} ${sym} | +${q.rewardXp} XP`,
+                    value: `📝 ${descText}\n${bar} **${Math.floor((current / q.targetCount) * 100)}%**\n🎁 **Reward:** +${q.rewardCoins} ${sym} | +${q.rewardXp} XP`,
                     inline: false
                 });
             });
 
             if (completedCount > 0) {
-                embed.setFooter({ text: `🎉 ${completedCount} görev tamamlandı! (+${earnedCoins} ${sym}, +${earnedXp} XP eklendi)` });
+                embed.setFooter({ text: `🎉 ${completedCount} quest(s) completed! (+${earnedCoins} ${sym}, +${earnedXp} XP added)` });
             }
 
             await interaction.editReply({ embeds: [embed] });
 
         } catch (error) {
-            console.error('❌ [Quests Hatası]:', error);
-            await interaction.editReply({ content: '❌ Görevler yüklenirken bir hata oluştu.' }).catch(() => {});
+            console.error('❌ [Quests Error]:', error);
+            await interaction.editReply({ content: '❌ An error occurred while loading quests.' }).catch(() => {});
         }
     }
 };
