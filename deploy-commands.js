@@ -21,7 +21,36 @@ const rest = new REST().setToken(process.env.DISCORD_TOKEN);
     try {
         console.log(`⏳ ${commands.length} adet Slash komutu Discord sunucunuza yükleniyor...`);
 
-        // Komutları sunucuya özel anında yükler
+        // ÖNCE: Mevcut tüm komutları temizle (eski global komutlar dahil)
+        console.log('🗑️ Eski komutlar temizleniyor...');
+        const existingGuildCommands = await rest.get(
+            Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID)
+        );
+        
+        for (const cmd of existingGuildCommands) {
+            await rest.delete(
+                Routes.applicationGuildCommand(process.env.CLIENT_ID, process.env.GUILD_ID, cmd.id)
+            );
+        }
+        console.log(`✅ ${existingGuildCommands.length} eski guild komutu silindi.`);
+
+        // Global komutları da temizle (varsa)
+        try {
+            const existingGlobalCommands = await rest.get(
+                Routes.applicationCommands(process.env.CLIENT_ID)
+            );
+            
+            for (const cmd of existingGlobalCommands) {
+                await rest.delete(
+                    Routes.applicationCommand(process.env.CLIENT_ID, cmd.id)
+                );
+            }
+            console.log(`✅ ${existingGlobalCommands.length} eski global komut silindi.`);
+        } catch (err) {
+            console.log('ℹ️ Global komut bulunamadı veya temizlenemedi.');
+        }
+
+        // ŞİMDİ: Yeni komutları sadece guild'e kaydet
         await rest.put(
             Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID),
             { body: commands }
