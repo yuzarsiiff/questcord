@@ -65,7 +65,7 @@ export default function AdminPanel({ guildId, session, roles, shopItems, setShop
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault(); setShopLoading(true);
     try { const res = await api.post(`/guilds/${guildId}/shop`, newItem); if (res.data.success) { setShopItems([...shopItems, res.data.data]); setNewItem({ name: '', description: '', price: 100, roleId: 'none' }); } }
-    catch (console.error); finally { setShopLoading(false); }
+    catch (err) { console.error(err); } finally { setShopLoading(false); }
   };
 
   const handleDeleteItem = async (itemId: string) => {
