@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { Item, User, Inventory } = require('../database/db');
+const { Item, User, Inventory, AuditLog } = require('../database/db');
 const { currency } = require('../config');
 
 module.exports = {
@@ -15,7 +15,6 @@ module.exports = {
     async execute(interaction) {
         await interaction.deferReply().catch(() => {});
 
-        // Discord'un tip metodlarını çağırmadan ham değeri alır (String veya Integer fark etmez)
         const firstOption = interaction.options.data[0];
         const rawInput = firstOption ? firstOption.value : null;
 
@@ -96,6 +95,25 @@ module.exports = {
                     console.error('Rol verme yetki hatası:', e);
                 }
             }
+
+            // --- SHOP PURCHASE AUDIT LOG ---
+            try {
+                await AuditLog.create({
+                    guildId,
+                    action: 'item_purchase',
+                    actorId: userId,
+                    actorName: interaction.user.globalName || interaction.user.username,
+                    targetId: userId,
+                    targetName: interaction.user.globalName || interaction.user.username,
+                    itemId: item._id,
+                    itemName: item.name,
+                    price: item.price,
+                    details: `${interaction.user.username} purchased ${item.name} for ${item.price} QC`
+                });
+            } catch (logErr) {
+                console.error('Shop purchase audit log error:', logErr.message);
+            }
+            // -------------------------------
 
             const embed = new EmbedBuilder()
                 .setColor(0x57F287)
