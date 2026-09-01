@@ -17,10 +17,16 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }: any) {
+      // Mevcut token aktarımı (senin yazdığın)
       session.accessToken = token.accessToken;
+      
+      // Admin Panelindeki "Oturum Hatası" sorununu çözen ID aktarımı
+      if (session?.user) {
+        (session.user as any).id = token.sub;
+      }
+      
       return session;
     },
   },
   secret: process.env.NEXTAUTH_SECRET,
 };
-
