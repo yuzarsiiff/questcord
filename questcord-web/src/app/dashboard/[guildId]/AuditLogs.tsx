@@ -35,16 +35,6 @@ const ACTION_CONFIG: Record<string, { label: string; icon: any; color: string; b
 
 const DEFAULT_CONFIG = { label: 'Unknown', icon: Shield, color: 'text-slate-400', bg: 'bg-slate-500/10', border: 'border-slate-500/30' };
 
-function timeAgo(dateStr: string): string {
-  const now = Date.now();
-  const then = new Date(dateStr).getTime();
-  const diff = Math.floor((now - then) / 1000);
-  if (diff < 60) return `${diff}s ago`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return `${Math.floor(diff / 86400)}d ago`;
-}
-
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric',
@@ -72,7 +62,6 @@ export default function AuditLogs({ guildId, session, setActiveTab }: Props) {
     setLoading(true); setError('');
     try {
       const adminId = (sessionData?.user as any)?.id || (sessionData?.user as any)?.sub;
-      // Tüm logları çekip filtrelemeyi frontend üzerinden güvenli yapacağız (Böylece backend action filtresi uyuşmazlığı logların kaybolmasına yol açmaz)
       const r = await api.get(`/guilds/${guildId}/audit-logs`, { params: { adminId, limit: 500 } });
       if (r.data.success) {
         setLogs(r.data.data || []);
@@ -88,12 +77,8 @@ export default function AuditLogs({ guildId, session, setActiveTab }: Props) {
 
   useEffect(() => { fetchLogs(); }, [guildId]);
 
-  // Frontend filtreleme (Hem arama kutusu hem de buton filtreleri artık kusursuz çalışacak)
   const filtered = logs.filter(l => {
-    // Kategori Filtresi
     if (filter !== 'all' && l.action !== filter) return false;
-
-    // Arama Kutusu Filtresi
     if (!search) return true;
     const s = search.toLowerCase();
     return (
@@ -108,7 +93,20 @@ export default function AuditLogs({ guildId, session, setActiveTab }: Props) {
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
 
   const actionCounts = logs.reduce((acc, l) => { acc[l.action] = (acc[l.action] || 0) + 1; return acc; }, {} as Record<string, number>);
-  const filters = ['all', 'coins_add', 'coins_remove', 'xp_add', 'xp_remove', 'item_purchase', 'item_create', 'item_delete'];
+  
+  // Tüm eylem türlerini filtre listesine dahil ettik
+  const filters = [
+    'all', 
+    'coins_add', 
+    'coins_remove', 
+    'xp_add', 
+    'xp_remove', 
+    'coins_xp_add', 
+    'coins_xp_remove', 
+    'item_purchase', 
+    'item_create', 
+    'item_delete'
+  ];
 
   return (
     <div className="space-y-6">
