@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
-import { authOptions } from '../auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import axios from 'axios';
 
 // Discord İzin Bitleri: ADMINISTRATOR = 0x8, MANAGE_GUILD = 0x20
