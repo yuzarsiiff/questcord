@@ -187,19 +187,6 @@ export default function VoiceStatsStyleDashboard() {
     }
   };
 
-  const handleAddItem = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await api.post(`/guilds/${guildId}/shop`, newItem);
-      if (res.data.success) {
-        setShopItems([...shopItems, res.data.data]);
-        setNewItem({ name: '', description: '', price: 150, roleId: 'none' });
-      }
-    } catch (err) {
-      console.error('Eşya eklenemedi:', err);
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0b0e14] flex items-center justify-center text-slate-400">

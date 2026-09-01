@@ -48,7 +48,7 @@ export default function AdminPanel({ guildId, session, roles, shopItems, setShop
     if (!selectedMember) { setActionMessage({ type: 'error', text: 'Üye seçin!' }); return; }
     setActionLoading(true); setActionMessage(null);
     try {
-      const adminId = sessionData?.user?.id;
+      const adminId = (sessionData?.user as any)?.id || (sessionData?.user as any)?.sub;
       if (!adminId) { setActionMessage({ type: 'error', text: 'Oturum hatası!' }); setActionLoading(false); return; }
       let res;
       if (adjustAction === 'coin') res = await api.post(`/guilds/${guildId}/users/${selectedMember.id}/adjust`, { coins: adjustCoins, xp: 0, adminId, action: adjustType });
@@ -64,13 +64,27 @@ export default function AdminPanel({ guildId, session, roles, shopItems, setShop
 
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault(); setShopLoading(true);
-    try { const res = await api.post(`/guilds/${guildId}/shop`, newItem); if (res.data.success) { setShopItems([...shopItems, res.data.data]); setNewItem({ name: '', description: '', price: 100, roleId: 'none' }); } }
-    catch (err) { console.error(err); } finally { setShopLoading(false); }
+    try {
+      const res = await api.post(`/guilds/${guildId}/shop`, newItem);
+      if (res.data.success) {
+        setShopItems([...shopItems, res.data.data]);
+        setNewItem({ name: '', description: '', price: 100, roleId: 'none' });
+      }
+    } catch (err) {
+      console.error('Eşya eklenemedi:', err);
+    } finally {
+      setShopLoading(false);
+    }
   };
 
   const handleDeleteItem = async (itemId: string) => {
     if (!confirm('Silinsin mi?')) return;
-    try { const res = await api.delete(`/guilds/${guildId}/shop/${itemId}`); if (res.data.success) setShopItems(shopItems.filter(i => i._id !== itemId)); } catch (console.error);
+    try {
+      const res = await api.delete(`/guilds/${guildId}/shop/${itemId}`);
+      if (res.data.success) setShopItems(shopItems.filter(i => i._id !== itemId));
+    } catch (err) {
+      console.error('Eşya silinemedi:', err);
+    }
   };
 
   const bal = getBalance();
