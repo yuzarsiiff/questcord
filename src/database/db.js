@@ -7,10 +7,10 @@ const mongoUri = process.env.MONGO_URI;
 mongoose.connect(mongoUri, {
     serverSelectionTimeoutMS: 15000
 })
-.then(() => console.log('🍃 MongoDB bağlantısı başarıyla kuruldu.'))
-.catch(err => console.error('❌ MongoDB bağlantı hatası:', err));
+.then(() => console.log('MongoDB baglantisi basariyla kuruldu.'))
+.catch(err => console.error('MongoDB baglanti hatasi:', err));
 
-// 1. Kullanıcı Şeması
+// 1. Kullanici Semasi
 const userSchema = new mongoose.Schema({
     userId: { type: String, required: true },
     guildId: { type: String, required: true },
@@ -26,11 +26,11 @@ const userSchema = new mongoose.Schema({
 
 userSchema.index({ userId: 1, guildId: 1 }, { unique: true });
 
-// 2. Yöneticilerin Rollere Tanımladığı Görev Şablonları Şeması
+// 2. Yoneticilerin Rollere Tanimladigi Gorev Sablonlari Semasi
 const roleQuestTemplateSchema = new mongoose.Schema({
     guildId: { type: String, required: true },
-    roleId: { type: String, default: 'everyone' }, // 'everyone' veya Role ID
-    questType: { type: String, required: true }, // 'messages', 'games', 'voice'
+    roleId: { type: String, default: 'everyone' },
+    questType: { type: String, required: true },
     title: { type: String, required: true },
     description: { type: String, required: true },
     targetCount: { type: Number, required: true },
@@ -38,15 +38,15 @@ const roleQuestTemplateSchema = new mongoose.Schema({
     rewardXp: { type: Number, default: 50 }
 }, { timestamps: true });
 
-// 3. Kullanıcının Günlük Görev İlerlemesi Şeması
+// 3. Kullanicinin Gunluk Gorev Ilerlemesi Semasi
 const questSchema = new mongoose.Schema({
     userId: { type: String, required: true },
     guildId: { type: String, required: true },
     roleId: { type: String, default: 'everyone' },
     assignedDate: { type: String, default: () => new Date().toISOString().split('T')[0] },
     questType: { type: String, required: true },
-    title: { type: String, default: 'Günlük Görev' },
-    description: { type: String, default: 'Görevi tamamla' },
+    title: { type: String, default: 'Gunluk Gorev' },
+    description: { type: String, default: 'Gorevi tamamla' },
     targetCount: { type: Number, required: true },
     currentCount: { type: Number, default: 0 },
     rewardXp: { type: Number, required: true },
@@ -55,16 +55,16 @@ const questSchema = new mongoose.Schema({
     claimed: { type: Boolean, default: false }
 }, { timestamps: true });
 
-// 4. Mağaza Eşyaları Şeması
+// 4. Magaza Esyalari Semasi
 const itemSchema = new mongoose.Schema({
     guildId: { type: String, required: true },
     name: { type: String, required: true },
-    description: { type: String, default: 'Açıklama yok' },
+    description: { type: String, default: 'Aciklama yok' },
     price: { type: Number, required: true },
     roleId: { type: String, default: null }
 }, { timestamps: true });
 
-// 5. Envanter Şeması
+// 5. Envanter Semasi
 const inventorySchema = new mongoose.Schema({
     userId: { type: String, required: true },
     guildId: { type: String, required: true },
@@ -72,7 +72,7 @@ const inventorySchema = new mongoose.Schema({
     quantity: { type: Number, default: 1 }
 }, { timestamps: true });
 
-// 6. Sunucu Yapılandırma (Premium, Referrals, Perks) Şeması
+// 6. Sunucu Yapilandirma Semasi
 const guildConfigSchema = new mongoose.Schema({
     guildId: { type: String, required: true },
     isPremium: { type: Boolean, default: false },
@@ -103,7 +103,7 @@ const guildConfigSchema = new mongoose.Schema({
     }]
 }, { timestamps: true });
 
-// 7. Çekiliş (Giveaway) Şeması
+// 7. Cekilis (Giveaway) Semasi
 const giveawaySchema = new mongoose.Schema({
     guildId: { type: String, required: true },
     channelId: { type: String, required: true },
@@ -116,7 +116,7 @@ const giveawaySchema = new mongoose.Schema({
     ended: { type: Boolean, default: false }
 }, { timestamps: true });
 
-// 8. Bilet (Ticket) Şeması
+// 8. Bilet (Ticket) Semasi
 const ticketSchema = new mongoose.Schema({
     guildId: { type: String, required: true },
     userId: { type: String, required: true },
@@ -125,7 +125,25 @@ const ticketSchema = new mongoose.Schema({
     status: { type: String, enum: ['open', 'closed'], default: 'open' }
 }, { timestamps: true });
 
-// Modellerin Tanımlanması
+// 9. Denetim Kaydi (Audit Log) Semasi
+const auditLogSchema = new mongoose.Schema({
+    guildId: { type: String, required: true, index: true },
+    action: { type: String, required: true },
+    actorId: { type: String, default: null },
+    actorName: { type: String, default: '' },
+    targetId: { type: String, default: null },
+    targetName: { type: String, default: '' },
+    coins: { type: Number, default: 0 },
+    xp: { type: Number, default: 0 },
+    itemId: { type: String, default: null },
+    itemName: { type: String, default: '' },
+    price: { type: Number, default: 0 },
+    details: { type: String, default: '' }
+}, { timestamps: true });
+
+auditLogSchema.index({ guildId: 1, createdAt: -1 });
+
+// Modellerin Tanimlanmasi
 const User = mongoose.models.User || mongoose.model('User', userSchema);
 const RoleQuestTemplate = mongoose.models.RoleQuestTemplate || mongoose.model('RoleQuestTemplate', roleQuestTemplateSchema);
 const Quest = mongoose.models.Quest || mongoose.model('Quest', questSchema);
@@ -134,6 +152,7 @@ const Inventory = mongoose.models.Inventory || mongoose.model('Inventory', inven
 const GuildConfig = mongoose.models.GuildConfig || mongoose.model('GuildConfig', guildConfigSchema);
 const Giveaway = mongoose.models.Giveaway || mongoose.model('Giveaway', giveawaySchema);
 const Ticket = mongoose.models.Ticket || mongoose.model('Ticket', ticketSchema);
+const AuditLog = mongoose.models.AuditLog || mongoose.model('AuditLog', auditLogSchema);
 
 module.exports = {
     mongoose,
@@ -144,5 +163,6 @@ module.exports = {
     Inventory,
     GuildConfig,
     Giveaway,
-    Ticket
+    Ticket,
+    AuditLog
 };

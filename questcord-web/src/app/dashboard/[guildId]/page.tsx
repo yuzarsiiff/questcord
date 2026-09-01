@@ -6,24 +6,22 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import api from '@/lib/api';
 import AdminPanel from './AdminPanel';
+import AuditLogs from './AuditLogs';
 import { 
   LayoutDashboard, 
   Crown, 
   Settings, 
   Scroll,   
   ShoppingBag, 
-  BarChart3, 
   ChevronDown, 
   RotateCw, 
   ExternalLink, 
   Plus, 
   Trash2, 
-  Coins, 
-  Zap, 
   CheckCircle2,
   ArrowRight,
-  UserCheck,
-  ShieldAlert
+  ShieldAlert,
+  Shield
 } from 'lucide-react';
 
 interface Role {
@@ -70,7 +68,7 @@ export default function VoiceStatsStyleDashboard() {
   const { guildId } = useParams() as { guildId: string };
   const { data: session } = useSession();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'quests' | 'shop' | 'admin' | 'settings'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'quests' | 'shop' | 'admin' | 'auditlogs' | 'settings'>('overview');
   const [guild, setGuild] = useState<GuildData | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [quests, setQuests] = useState<QuestTemplate[]>([]);
@@ -96,8 +94,6 @@ export default function VoiceStatsStyleDashboard() {
     price: 150,
     roleId: 'none'
   });
-
-  // Form State - Bakiye / XP Yönetimi (ESKİ - AdminPanel'e taşındı)
 
   const fetchData = async () => {
     try {
@@ -126,8 +122,6 @@ export default function VoiceStatsStyleDashboard() {
   useEffect(() => {
     if (guildId) fetchData();
   }, [guildId]);
-
-
 
   const handleAddQuest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -299,7 +293,7 @@ export default function VoiceStatsStyleDashboard() {
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <ShoppingBag className="w-4 h-4" /> Role Rewards & Shop
+                  <ShoppingBag className="w-4 h-4" /> Shop
                 </div>
                 <span className="px-1.5 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-300 rounded font-bold">{shopItems.length}</span>
               </button>
@@ -316,6 +310,20 @@ export default function VoiceStatsStyleDashboard() {
                   <ShieldAlert className="w-4 h-4" /> Admin Paneli
                 </div>
                 <span className="px-1.5 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-400 rounded font-bold uppercase">YÖNET</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('auditlogs')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition ${
+                  activeTab === 'auditlogs'
+                    ? 'bg-blue-500/10 text-blue-400 font-bold border border-blue-500/20'
+                    : 'text-slate-400 hover:text-white hover:bg-[#141a27]'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Shield className="w-4 h-4" /> Audit Logs
+                </div>
+                <span className="px-1.5 py-0.5 text-[9px] bg-blue-500/20 text-blue-400 rounded font-bold uppercase">LOG</span>
               </button>
             </div>
 
@@ -420,7 +428,7 @@ export default function VoiceStatsStyleDashboard() {
                       <ShoppingBag className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-white group-hover:text-emerald-400 transition">Role Rewards & Shop</h3>
+                      <h3 className="text-sm font-bold text-white group-hover:text-emerald-400 transition">Shop</h3>
                       <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                         Set up custom shop items, assign purchasable roles and economy perks.
                       </p>
@@ -665,7 +673,7 @@ export default function VoiceStatsStyleDashboard() {
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-2xl font-black text-white">Role Rewards & Shop</h2>
+                  <h2 className="text-2xl font-black text-white">Shop</h2>
                   <p className="text-xs text-slate-400 mt-1">QC coin ile satın alınabilecek eşya ve rolleri düzenleyin.</p>
                 </div>
                 <button 
@@ -768,26 +776,26 @@ export default function VoiceStatsStyleDashboard() {
             </div>
           )}
 
-          {/* TAB 4: ADMIN PANEL - YENİ TASARIM */}
+          {/* TAB 4: ADMIN PANEL */}
           {activeTab === 'admin' && (
             <AdminPanel 
+            guildId={guildId}
+            users={users}
+            setUsers={setUsers}
+            setActiveTab={setActiveTab}
+            />
+          )}
+
+          {/* TAB 5: AUDIT LOGS */}
+          {activeTab === 'auditlogs' && (
+            <AuditLogs 
               guildId={guildId}
               session={session}
-              roles={roles}
-              shopItems={shopItems}
-              setShopItems={setShopItems}
-              users={users}
-              setUsers={setUsers}
               setActiveTab={setActiveTab}
             />
           )}
 
-          {/* ESKİ LEADERBOARD TAB - KALDIRILDI */}
-
-
-
-
-          {/* TAB 5: SETTINGS */}
+          {/* TAB 6: SETTINGS */}
           {activeTab === 'settings' && (
             <div className="space-y-6">
               <div className="flex items-center justify-between">
