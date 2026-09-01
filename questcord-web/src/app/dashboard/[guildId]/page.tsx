@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import api from '@/lib/api';
+import AdminPanel from './AdminPanel';
 import { 
   LayoutDashboard, 
   Crown, 
@@ -69,7 +70,7 @@ export default function VoiceStatsStyleDashboard() {
   const { guildId } = useParams() as { guildId: string };
   const { data: session } = useSession();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'quests' | 'shop' | 'leaderboard' | 'settings'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'quests' | 'shop' | 'admin' | 'settings'>('overview');
   const [guild, setGuild] = useState<GuildData | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [quests, setQuests] = useState<QuestTemplate[]>([]);
@@ -96,11 +97,7 @@ export default function VoiceStatsStyleDashboard() {
     roleId: 'none'
   });
 
-  // Form State - Bakiye / XP Yönetimi
-  const [balanceTargetId, setBalanceTargetId] = useState('');
-  const [balanceAmount, setBalanceAmount] = useState<number>(1000);
-  const [xpAmount, setXpAmount] = useState<number>(500);
-  const [actionLoading, setActionLoading] = useState(false);
+  // Form State - Bakiye / XP Yönetimi (ESKİ - AdminPanel'e taşındı)
 
   const fetchData = async () => {
     try {
@@ -190,37 +187,16 @@ export default function VoiceStatsStyleDashboard() {
     }
   };
 
-  const handleUpdateBalance = async (e: React.FormEvent) => {
+  const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
-
-    if (!adminId) {
-      alert('Yetkilendirme hatası: Oturum kimliği bulunamadı. Lütfen tekrar giriş yapın.');
-      return;
-    }
-
-    if (!balanceTargetId.trim()) {
-      alert('Lütfen geçerli bir Discord Kullanıcı ID girin.');
-      return;
-    }
-
     try {
-      setActionLoading(true);
-      const res = await api.patch(`/guilds/${guildId}/users/${balanceTargetId.trim()}`, {
-        coins: Number(balanceAmount),
-        xp: Number(xpAmount),
-        adminId: adminId
-      });
-
+      const res = await api.post(`/guilds/${guildId}/shop`, newItem);
       if (res.data.success) {
-        alert('✅ Bakiye ve XP başarıyla güncellendi!');
-        fetchData();
+        setShopItems([...shopItems, res.data.data]);
+        setNewItem({ name: '', description: '', price: 150, roleId: 'none' });
       }
-    } catch (err: any) {
-      const errorMsg = err.response?.data?.error || 'Güncelleme işlemi başarısız oldu.';
-      alert(`❌ ${errorMsg}`);
-    } finally {
-      setActionLoading(false);
+    } catch (err) {
+      console.error('Eşya eklenemedi:', err);
     }
   };
 
@@ -348,15 +324,15 @@ export default function VoiceStatsStyleDashboard() {
               </button>
 
               <button 
-                onClick={() => setActiveTab('leaderboard')}
+                onClick={() => setActiveTab('admin')}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition ${
-                  activeTab === 'leaderboard' 
+                  activeTab === 'admin' 
                     ? 'bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20' 
                     : 'text-slate-400 hover:text-white hover:bg-[#141a27]'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <BarChart3 className="w-4 h-4" /> Web Leaderboard & Bakiye
+                  <ShieldAlert className="w-4 h-4" /> Admin Paneli
                 </div>
                 <span className="px-1.5 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-400 rounded font-bold uppercase">YÖNET</span>
               </button>
@@ -474,24 +450,24 @@ export default function VoiceStatsStyleDashboard() {
                   </div>
                 </div>
 
-                {/* Kart: Leaderboard */}
+                {/* Kart: Admin Panel */}
                 <div 
-                  onClick={() => setActiveTab('leaderboard')}
+                  onClick={() => setActiveTab('admin')}
                   className="p-6 bg-[#0e121b] hover:bg-[#121722] border border-[#1c2333] hover:border-[#2a344d] rounded-2xl transition cursor-pointer flex flex-col justify-between space-y-6 group"
                 >
                   <div className="space-y-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#141a27] border border-[#1e273a] flex items-center justify-center text-amber-400 group-hover:scale-105 transition">
-                      <BarChart3 className="w-5 h-5" />
+                    <div className="w-10 h-10 rounded-xl bg-[#141a27] border border-[#1e273a] flex items-center justify-center text-yellow-400 group-hover:scale-105 transition">
+                      <ShieldAlert className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-white group-hover:text-emerald-400 transition">Web Leaderboard & Bakiye</h3>
+                      <h3 className="text-sm font-bold text-white group-hover:text-emerald-400 transition">Admin Paneli</h3>
                       <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                        View real-time XP rankings and manage member coin/XP balances.
+                        Üyelerin XP/Coinsini yönet, mağazayı düzenle.
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1 text-xs font-bold text-slate-400 group-hover:text-white transition">
-                    Open <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition" />
+                    Aç <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition" />
                   </div>
                 </div>
 
@@ -811,131 +787,24 @@ export default function VoiceStatsStyleDashboard() {
             </div>
           )}
 
-          {/* TAB 4: WEB LEADERBOARD & YÖNETİCİ BAKİYE YÖNETİMİ */}
-          {activeTab === 'leaderboard' && (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-2xl font-black text-white">Leaderboard & Economy Management</h2>
-                  <p className="text-xs text-slate-400 mt-1">Kullanıcı bakiyelerini ve sunucu sıralamasını yönetin.</p>
-                </div>
-                <button 
-                  onClick={() => setActiveTab('overview')}
-                  className="text-xs text-slate-400 hover:text-white"
-                >
-                  ← Geri Dön
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                
-                {/* Yönetici Bakiye Verme Formu */}
-                <div className="bg-[#0e121b] border border-[#1c2333] p-5 rounded-2xl space-y-4 h-fit">
-                  <div className="flex items-center gap-2">
-                    <Coins className="w-4 h-4 text-yellow-400" />
-                    <h3 className="text-sm font-bold text-white">Bakiye & XP Ata (Admin)</h3>
-                  </div>
-
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Kendinizin veya başka bir üyenin Discord ID'sini yazarak doğrudan coin ve XP belirleyebilirsiniz.
-                  </p>
-
-                  <form onSubmit={handleUpdateBalance} className="space-y-3 text-xs">
-                    <div>
-                      <label className="text-slate-400 font-semibold block mb-1">Hedef Discord ID</label>
-                      <input 
-                        type="text" 
-                        placeholder="Örn: 748950688498712657"
-                        value={balanceTargetId}
-                        onChange={(e) => setBalanceTargetId(e.target.value)}
-                        required
-                        className="w-full bg-[#141a27] border border-[#1e273a] rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 font-mono text-xs"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-slate-400 font-semibold block mb-1">Coin (QC)</label>
-                        <input 
-                          type="number" 
-                          value={balanceAmount}
-                          onChange={(e) => setBalanceAmount(Number(e.target.value))}
-                          required
-                          className="w-full bg-[#141a27] border border-[#1e273a] rounded-xl p-2.5 text-yellow-400 font-bold focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-slate-400 font-semibold block mb-1">XP</label>
-                        <input 
-                          type="number" 
-                          value={xpAmount}
-                          onChange={(e) => setXpAmount(Number(e.target.value))}
-                          required
-                          className="w-full bg-[#141a27] border border-[#1e273a] rounded-xl p-2.5 text-emerald-400 font-bold focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <button 
-                      type="submit" 
-                      disabled={actionLoading}
-                      className="w-full py-2.5 bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-black font-bold rounded-xl transition shadow-lg shadow-yellow-500/10 flex items-center justify-center gap-2"
-                    >
-                      {actionLoading ? <RotateCw className="w-4 h-4 animate-spin" /> : 'Bakiyeyi Tanımla'}
-                    </button>
-                  </form>
-                </div>
-
-                {/* Sunucu Sıralama Tablosu */}
-                <div className="lg:col-span-2 space-y-3">
-                  <div className="bg-[#0e121b] border border-[#1c2333] rounded-2xl overflow-hidden">
-                    <div className="px-5 py-3.5 border-b border-[#1c2333] flex items-center justify-between">
-                      <span className="text-xs font-bold text-white uppercase tracking-wider">Top Kullanıcılar</span>
-                      <span className="text-[10px] text-slate-500">{users.length} Kayıtlı Üye</span>
-                    </div>
-
-                    {users.length === 0 ? (
-                      <div className="p-8 text-center text-slate-500 text-xs">
-                        Henüz veritabanında kayıtlı kullanıcı bulunmuyor. Sol taraftan kendi Discord ID'nize bakiye tanımlayarak ilk kaydı oluşturabilirsiniz.
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-[#1c2333]">
-                        {users.map((u, idx) => (
-                          <div 
-                            key={u._id || u.userId}
-                            onClick={() => {
-                              setBalanceTargetId(u.userId);
-                              setBalanceAmount(u.coins);
-                              setXpAmount(u.xp);
-                            }}
-                            className="px-5 py-3 flex items-center justify-between hover:bg-[#141a27] transition cursor-pointer group"
-                            title="Düzenlemek için tıkla"
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className={`w-6 text-xs font-black ${idx === 0 ? 'text-yellow-400' : idx === 1 ? 'text-slate-300' : idx === 2 ? 'text-amber-600' : 'text-slate-500'}`}>
-                                #{idx + 1}
-                              </span>
-                              <div>
-                                <span className="text-xs font-mono font-bold text-white group-hover:text-emerald-400 transition">
-                                  {u.userId}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-4 text-xs font-semibold">
-                              <span className="text-yellow-400 font-bold">🪙 {u.coins || 0} QC</span>
-                              <span className="text-emerald-400 font-bold">⚡ {u.xp || 0} XP</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-              </div>
-            </div>
+          {/* TAB 4: ADMIN PANEL - YENİ TASARIM */}
+          {activeTab === 'admin' && (
+            <AdminPanel 
+              guildId={guildId}
+              session={session}
+              roles={roles}
+              shopItems={shopItems}
+              setShopItems={setShopItems}
+              users={users}
+              setUsers={setUsers}
+              setActiveTab={setActiveTab}
+            />
           )}
+
+          {/* ESKİ LEADERBOARD TAB - KALDIRILDI */}
+
+
+
 
           {/* TAB 5: SETTINGS */}
           {activeTab === 'settings' && (

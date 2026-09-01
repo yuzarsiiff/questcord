@@ -128,8 +128,55 @@ function startApiServer(client) {
     // Kullanıcı API'leri
     app.get('/api/guilds/:guildId/users', async (req, res) => {
         try {
+            const guild = client.guilds.cache.get(req.params.guildId) || await client.guilds.fetch(req.params.guildId).catch(() => null);
             const users = await User.find({ guildId: req.params.guildId }).sort({ coins: -1 }).limit(50);
-            res.json({ success: true, data: users });
+            
+            // Her kullanıcıya Discord'dan avatar ve username bilgisi ekle
+            const enrichedUsers = await Promise.all(users.map(async (u) => {
+                try {
+                    const discordUser = await client.users.fetch(u.userId).catch(() => null);
+                    if (discordUser) {
+                        return {
+                            ...u.toObject(),
+                            username: discordUser.username,
+                            globalName: discordUser.globalName || discordUser.username,
+                            avatar: discordUser.displayAvatarURL({ dynamic: true, size: 64 })
+                        };
+                    }
+                } catch (e) {}
+                return {
+                    ...u.toObject(),
+                    username: null,
+                    globalName: null,
+                    avatar: null
+                };
+            }));
+            
+            res.json({ success: true, data: enrichedUsers });
+        } catch (err) {
+            res.status(500).json({ success: false, error: err.message });
+        }
+    });
+
+    // Discord sunucu üyelerini listeleme (Admin Paneli için)
+    app.get('/api/guilds/:guildId/members', async (req, res) => {
+        try {
+            const guild = client.guilds.cache.get(req.params.guildId) || await client.guilds.fetch(req.params.guildId).catch(() => null);
+            if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadı.' });
+            
+            // Üyeleri çek
+            await guild.members.fetch().catch(() => null);
+            
+            const members = guild.members.cache.map(m => ({
+                id: m.user.id,
+                username: m.user.username,
+                globalName: m.user.globalName || m.user.username,
+                avatar: m.user.displayAvatarURL({ dynamic: true, size: 64 }),
+                bot: m.user.bot,
+                nickname: m.nickname
+            })).filter(m => !m.bot); // Botları filtrele
+            
+            res.json({ success: true, data: members });
         } catch (err) {
             res.status(500).json({ success: false, error: err.message });
         }
@@ -172,6 +219,65 @@ function startApiServer(client) {
             res.json({ success: true, data: updatedUser });
         } catch (err) {
             console.error('Kullanıcı güncelleme hatası:', err);
+            res.status(500).json({ success: false, error: err.message });
+        }
+    });
+
+    // Kullanıcı Bakiye / XP Ekleme veya Çıkarma (Sadece Sunucu Yöneticisi)
+    app.post('/api/guilds/:guildId/users/:userId/adjust', async (req, res) => {
+        try {
+            const { guildId, userId } = req.params;
+            const { coins, xp, adminId, action } = req.body;
+
+            // 1. Yönetici kimliği gönderilmiş mi kontrol et
+            if (!adminId) {
+                return res.status(401).json({ success: false, error: 'Yetkilendirme kimliği (adminId) eksik.' });
+            }
+
+            // 2. Sunucuyu Discord üzerinden bul
+            const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+            if (!guild) {
+                return res.status(404).json({ success: false, error: 'Sunucu bulunamadı.' });
+            }
+
+            // 3. İstek atan kişinin Administrator yetkisini doğrula
+            const adminMember = await guild.members.fetch(adminId).catch(() => null);
+            if (!adminMember || !adminMember.permissions.has('Administrator')) {
+                return res.status(403).json({ success: false, error: 'Bu işlemi gerçekleştirmek için sunucuda Yönetici (Administrator) yetkisine sahip olmalısınız.' });
+            }
+
+            // 4. Mevcut kullanıcı verisini bul
+            let userDoc = await User.findOne({ userId: userId, guildId: guildId });
+            
+            // 5. Yeni değerleri hesapla
+            const currentCoins = userDoc?.coins || 0;
+            const currentXp = userDoc?.xp || 0;
+            
+            let newCoins = currentCoins;
+            let newXp = currentXp;
+
+            if (action === 'add') {
+                if (coins !== undefined) newCoins = currentCoins + Number(coins);
+                if (xp !== undefined) newXp = currentXp + Number(xp);
+            } else if (action === 'remove') {
+                if (coins !== undefined) newCoins = Math.max(0, currentCoins - Number(coins));
+                if (xp !== undefined) newXp = Math.max(0, currentXp - Number(xp));
+            } else {
+                // set - doğrudan ayarla
+                if (coins !== undefined) newCoins = Number(coins);
+                if (xp !== undefined) newXp = Number(xp);
+            }
+
+            // 6. Güncelle
+            const updatedUser = await User.findOneAndUpdate(
+                { userId: userId, guildId: guildId },
+                { $set: { coins: newCoins, xp: newXp } },
+                { upsert: true, returnDocument: 'after' }
+            );
+
+            res.json({ success: true, data: updatedUser });
+        } catch (err) {
+            console.error('Kullanıcı bakiye güncelleme hatası:', err);
             res.status(500).json({ success: false, error: err.message });
         }
     });
