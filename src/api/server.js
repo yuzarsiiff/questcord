@@ -101,14 +101,44 @@ function startApiServer(client) {
 
     app.post('/api/guilds/:guildId/shop', async (req, res) => {
         try {
-            const { name, description, price, roleId } = req.body;
+            const { name, description, price, roleId, adminId } = req.body; // adminId'yi de alıyoruz
+            const guildId = req.params.guildId;
+
             const newItem = await Item.create({
-                guildId: req.params.guildId,
+                guildId,
                 name,
                 description,
                 price: Number(price),
                 roleId: roleId === 'none' || !roleId ? null : roleId
             });
+
+            // --- BURAYA AUDIT LOG EKLEDİK ---
+            try {
+                let actorName = 'Admin';
+                if (adminId) {
+                    const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+                    if (guild) {
+                        const adminMember = await guild.members.fetch(adminId).catch(() => null);
+                        if (adminMember) {
+                            actorName = adminMember.user.globalName || adminMember.user.username;
+                        }
+                    }
+                }
+
+                await AuditLog.create({
+                    guildId,
+                    action: 'item_create',
+                    actorId: adminId || null,
+                    actorName: actorName,
+                    itemName: name,
+                    price: Number(price),
+                    details: `Created shop item: ${name} (${price} QC)`
+                });
+            } catch (logErr) {
+                console.error('Shop audit log error:', logErr.message);
+            }
+            // ---------------------------------
+
             res.status(201).json({ success: true, data: newItem });
         } catch (err) {
             res.status(400).json({ success: false, error: err.message });
@@ -168,7 +198,7 @@ function startApiServer(client) {
         }
     });
 
-    // Kullanici Bakiye / XP Ekleme veya Cikarma (Sadece Sunucu Y�neticisi)
+    // Kullanici Bakiye / XP Ekleme veya Cikarma (Sadece Sunucu Y�neticisi)
     app.post('/api/guilds/:guildId/users/:userId/adjust', async (req, res) => {
         try {
             const { guildId, userId } = req.params;
