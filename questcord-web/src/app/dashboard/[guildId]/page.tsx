@@ -127,13 +127,7 @@ export default function VoiceStatsStyleDashboard() {
     if (guildId) fetchData();
   }, [guildId]);
 
-  // Giriş yapan yöneticinin ID'sini alıp hedef ID'ye varsayılan atayalım
-  useEffect(() => {
-    const currentAdminId = (session?.user as any)?.id || (session?.user as any)?.sub;
-    if (currentAdminId && !balanceTargetId) {
-      setBalanceTargetId(currentAdminId);
-    }
-  }, [session, balanceTargetId]);
+
 
   const handleAddQuest = async (e: React.FormEvent) => {
     e.preventDefault();
