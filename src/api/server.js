@@ -147,7 +147,41 @@ function startApiServer(client) {
 
     app.delete('/api/guilds/:guildId/shop/:itemId', async (req, res) => {
         try {
-            await Item.findByIdAndDelete(req.params.itemId);
+            const { guildId, itemId } = req.params;
+            const adminId = req.headers['x-admin-id'] || req.query.adminId; // Veya isteğe göre admin bilgisini alabiliriz
+
+            // Silinmeden önce eşya adını bulalım ki logda "Item Deleted: [İsim]" yazabilelim
+            const deletedItem = await Item.findByIdAndDelete(itemId);
+            
+            if (deletedItem) {
+                // --- SİLME İŞLEMİ İÇİN AUDIT LOG EKLEDİK ---
+                try {
+                    let actorName = 'Admin';
+                    if (adminId) {
+                        const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+                        if (guild) {
+                            const adminMember = await guild.members.fetch(adminId).catch(() => null);
+                            if (adminMember) {
+                                actorName = adminMember.user.globalName || adminMember.user.username;
+                            }
+                        }
+                    }
+
+                    await AuditLog.create({
+                        guildId,
+                        action: 'item_delete',
+                        actorId: adminId || null,
+                        actorName: actorName,
+                        itemName: deletedItem.name,
+                        price: deletedItem.price,
+                        details: `Deleted shop item: ${deletedItem.name}`
+                    });
+                } catch (logErr) {
+                    console.error('Shop delete audit log error:', logErr.message);
+                }
+                // -------------------------------------------
+            }
+
             res.json({ success: true, message: 'Esya silindi.' });
         } catch (err) {
             res.status(500).json({ success: false, error: err.message });
