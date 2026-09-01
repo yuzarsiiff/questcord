@@ -9,7 +9,7 @@ import {
   LayoutDashboard, 
   Crown, 
   Settings, 
-  Scroll, 
+  Scroll,   
   ShoppingBag, 
   BarChart3, 
   ChevronDown, 
@@ -296,14 +296,12 @@ export default function VoiceStatsStyleDashboard() {
                 <LayoutDashboard className="w-4 h-4" /> Overview
               </button>
 
-              <a 
-                href="/premium" 
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link 
+                href={guildId ? `/premium?guildId=${guildId}` : "/premium"} 
                 className="w-full flex items-center gap-3 px-3 py-2 rounded-xl transition text-slate-400 hover:text-white hover:bg-[#141a27]"
               >
-                <Crown className="w-4 h-4" /> Premium
-              </a>
+              <Crown className="w-4 h-4" /> Premium
+              </Link>
 
               <button 
                 onClick={() => setActiveTab('settings')}
