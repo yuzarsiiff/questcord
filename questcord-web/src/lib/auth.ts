@@ -9,6 +9,18 @@ export const authOptions: NextAuthOptions = {
       authorization: { params: { scope: 'identify email guilds' } },
     }),
   ],
-  // Varsa callbacks, secret vb. ayarların...
+  callbacks: {
+    async jwt({ token, account }) {
+      if (account) {
+        token.accessToken = account.access_token;
+      }
+      return token;
+    },
+    async session({ session, token }: any) {
+      session.accessToken = token.accessToken;
+      return session;
+    },
+  },
   secret: process.env.NEXTAUTH_SECRET,
 };
+
