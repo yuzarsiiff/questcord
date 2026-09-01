@@ -69,12 +69,13 @@ export default function VoiceStatsStyleDashboard() {
   const { guildId } = useParams() as { guildId: string };
   const { data: session } = useSession();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'quests' | 'shop' | 'leaderboard' | 'settings'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'quests' | 'shop' | 'leaderboard' | 'settings' | 'premium'>('overview');
   const [guild, setGuild] = useState<GuildData | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [quests, setQuests] = useState<QuestTemplate[]>([]);
   const [shopItems, setShopItems] = useState<ShopItem[]>([]);
-  const [users, setUsers] = useState<UserProfile[]>([]);
+    const [users, setUsers] = useState<UserProfile[]>([]);
+  const [premiumStatus, setPremiumStatus] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   // Form State - Görev
@@ -105,11 +106,12 @@ export default function VoiceStatsStyleDashboard() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [guildRes, questsRes, shopRes, usersRes] = await Promise.all([
+      const [guildRes, questsRes, shopRes, usersRes, premiumRes] = await Promise.all([
         api.get(`/guilds/${guildId}`),
         api.get(`/guilds/${guildId}/quests`),
         api.get(`/guilds/${guildId}/shop`),
-        api.get(`/guilds/${guildId}/users`).catch(() => ({ data: { success: false, data: [] } }))
+        api.get(`/guilds/${guildId}/users`).catch(() => ({ data: { success: false, data: [] } })),
+        api.get(`/guilds/${guildId}/premium`).catch(() => null)
       ]);
 
       if (guildRes.data.success) {
@@ -119,6 +121,7 @@ export default function VoiceStatsStyleDashboard() {
       if (questsRes.data.success) setQuests(questsRes.data.data);
       if (shopRes.data.success) setShopItems(shopRes.data.data);
       if (usersRes.data.success) setUsers(usersRes.data.data);
+      if (premiumRes?.data?.success) setPremiumStatus(premiumRes.data);
     } catch (err) {
       console.error('Veri çekme hatası:', err);
     } finally {
@@ -297,12 +300,14 @@ export default function VoiceStatsStyleDashboard() {
               </button>
 
               <button 
-                onClick={() => alert('Premium modülü aktif.')}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-amber-400 hover:bg-[#141a27] transition"
+                onClick={() => setActiveTab('premium')}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl transition ${
+                  activeTab === 'premium' 
+                    ? 'bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20' 
+                    : 'text-slate-400 hover:text-white hover:bg-[#141a27]'
+                }`}
               >
-                <div className="flex items-center gap-3">
-                  <Crown className="w-4 h-4" /> Premium
-                </div>
+                <Crown className="w-4 h-4" /> Premium
               </button>
 
               <button 
@@ -961,9 +966,119 @@ export default function VoiceStatsStyleDashboard() {
             </div>
           )}
 
+          {/* TAB 6: PREMIUM */}
+          {activeTab === 'premium' && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-black text-white">💎 Premium</h2>
+                  <p className="text-xs text-slate-400 mt-1">Sunucunuz için premium abonelik.</p>
+                </div>
+                <button 
+                  onClick={() => setActiveTab('overview')}
+                  className="text-xs text-slate-400 hover:text-white"
+                >
+                  ← Geri Dön
+                </button>
+              </div>
+
+              {premiumStatus && (
+                <div className={`border rounded-2xl p-6 ${
+                  premiumStatus.isPremium 
+                    ? 'bg-gradient-to-r from-yellow-500/10 to-amber-500/5 border-yellow-500/30' 
+                    : 'bg-[#0e121b] border-[#1c2333]'
+                }`}>
+                  <div className="flex items-center gap-3 mb-4">
+                    <Crown className={`w-8 h-8 ${premiumStatus.isPremium ? 'text-yellow-400' : 'text-slate-500'}`} />
+                    <div>
+                      <h3 className="text-xl font-bold text-white">
+                        {premiumStatus.isPremium ? (premiumStatus.tier || 'Premium').toUpperCase() : 'ÜCRETSİZ'}
+                      </h3>
+                      <p className="text-xs text-slate-400">
+                        {premiumStatus.isPremium ? '✅ Premium aboneliğiniz aktif' : '❌ Premium aboneliğiniz yok'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="bg-[#0e121b] border border-[#1c2333] rounded-2xl p-6">
+                <h3 className="text-lg font-bold text-white mb-4">Satın Al</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="bg-black/20 rounded-xl p-4 border border-emerald-500/20">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-2xl">🟢</span>
+                      <h4 className="font-bold text-white">Starter</h4>
+                    </div>
+                    <p className="text-2xl font-black text-emerald-400">$4.99<span className="text-xs text-slate-400">/ay</span></p>
+                    <ul className="text-xs text-slate-400 mt-2 space-y-1">
+                      <li>✓ 1.5x XP, 1.5x Coin</li>
+                      <li>✓ +500 Bonus QC</li>
+                      <li>✓ Özel Rol</li>
+                    </ul>
+                  </div>
+                  <div className="bg-black/20 rounded-xl p-4 border border-blue-500/30 relative">
+                    <span className="absolute -top-2 right-3 bg-blue-500 text-black text-[9px] px-2 py-0.5 rounded font-bold">POPÜLER</span>
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-2xl">🔵</span>
+                      <h4 className="font-bold text-white">Pro</h4>
+                    </div>
+                    <p className="text-2xl font-black text-blue-400">$14.99<span className="text-xs text-slate-400">/ay</span></p>
+                    <ul className="text-xs text-slate-400 mt-2 space-y-1">
+                      <li>✓ 2x XP, 2x Coin</li>
+                      <li>✓ +2000 Bonus QC</li>
+                      <li>✓ Analitik Panel</li>
+                    </ul>
+                  </div>
+                  <div className="bg-black/20 rounded-xl p-4 border border-purple-500/20">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-2xl">💜</span>
+                      <h4 className="font-bold text-white">Enterprise</h4>
+                    </div>
+                    <p className="text-2xl font-black text-purple-400">$49.99<span className="text-xs text-slate-400">/ay</span></p>
+                    <ul className="text-xs text-slate-400 mt-2 space-y-1">
+                      <li>✓ 3x XP, 3x Coin</li>
+                      <li>✓ +10000 Bonus QC</li>
+                      <li>✓ API Erişimi, Özel Logo</li>
+                    </ul>
+                  </div>
+                  <div className="bg-black/20 rounded-xl p-4 border border-amber-500/30">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-2xl">👑</span>
+                      <h4 className="font-bold text-white">Lifetime</h4>
+                    </div>
+                    <p className="text-2xl font-black text-amber-400">$149.99<span className="text-xs text-slate-400"> (Sürekli)</span></p>
+                    <ul className="text-xs text-slate-400 mt-2 space-y-1">
+                      <li>✓ 5x XP, 5x Coin (Sürekli)</li>
+                      <li>✓ +50000 Bonus QC</li>
+                      <li>✓ Ömür Boyu Her Şeyl</li>
+                    </ul>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <a 
+                    href="/premium" 
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-400 hover:to-purple-400 text-white text-xs font-bold rounded-xl transition flex items-center gap-2"
+                  >
+                    🌐 Web'den Satın Al
+                  </a>
+                  <a 
+                    href="/premium" 
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 bg-[#141a27] hover:bg-[#1a2234] border border-[#1e273a] text-slate-300 text-xs font-bold rounded-xl transition flex items-center gap-2"
+                  >
+                    📊 Karşılaştır
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+
         </div>
       </main>
-
     </div>
   );
 }
