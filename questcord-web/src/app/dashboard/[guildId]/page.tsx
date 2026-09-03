@@ -21,7 +21,8 @@ import {
   CheckCircle2,
   ArrowRight,
   ShieldAlert,
-  Shield
+  Shield,
+  Lock
 } from 'lucide-react';
 
 interface Role {
@@ -66,7 +67,7 @@ interface UserProfile {
 
 export default function VoiceStatsStyleDashboard() {
   const { guildId } = useParams() as { guildId: string };
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'quests' | 'shop' | 'admin' | 'auditlogs' | 'settings'>('overview');
   const [guild, setGuild] = useState<GuildData | null>(null);
@@ -74,7 +75,9 @@ export default function VoiceStatsStyleDashboard() {
   const [quests, setQuests] = useState<QuestTemplate[]>([]);
   const [shopItems, setShopItems] = useState<ShopItem[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
+  
   const [loading, setLoading] = useState(true);
+  const [authorized, setAuthorized] = useState<boolean | null>(null);
 
   // Form State - Görev
   const [newQuest, setNewQuest] = useState({
@@ -95,38 +98,58 @@ export default function VoiceStatsStyleDashboard() {
     roleId: 'none'
   });
 
-  const fetchData = async () => {
+  const checkAuthAndFetchData = async () => {
+    if (!session?.user) return;
     try {
       setLoading(true);
-      const [guildRes, questsRes, shopRes, usersRes] = await Promise.all([
-        api.get(`/guilds/${guildId}`),
+      const adminId = (session.user as any).id || (session.user as any).sub;
+
+      // 1. Önce kullanıcının bu sunucuda yetkisi var mı kontrol et
+      const guildRes = await api.get(`/guilds/${guildId}`);
+      
+      if (!guildRes.data.success) {
+        setAuthorized(false);
+        setLoading(false);
+        return;
+      }
+
+      setGuild(guildRes.data.guild);
+      setRoles(guildRes.data.roles);
+      setAuthorized(true);
+
+      // 2. Yetki onaylandıysa diğer verileri çek
+      const [questsRes, shopRes, usersRes] = await Promise.all([
         api.get(`/guilds/${guildId}/quests`),
         api.get(`/guilds/${guildId}/shop`),
         api.get(`/guilds/${guildId}/users`).catch(() => ({ data: { success: false, data: [] } }))
       ]);
 
-      if (guildRes.data.success) {
-        setGuild(guildRes.data.guild);
-        setRoles(guildRes.data.roles);
-      }
       if (questsRes.data.success) setQuests(questsRes.data.data);
       if (shopRes.data.success) setShopItems(shopRes.data.data);
       if (usersRes.data.success) setUsers(usersRes.data.data);
+
     } catch (err) {
-      console.error('Veri çekme hatası:', err);
+      console.error('Yetki veya veri çekme hatası:', err);
+      setAuthorized(false);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (guildId) fetchData();
-  }, [guildId]);
+    if (status === 'authenticated' && guildId) {
+      checkAuthAndFetchData();
+    } else if (status === 'unauthenticated') {
+      setLoading(false);
+      setAuthorized(false);
+    }
+  }, [guildId, status, session]);
 
   const handleAddQuest = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await api.post(`/guilds/${guildId}/quests`, newQuest);
+      const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
+      const res = await api.post(`/guilds/${guildId}/quests`, { ...newQuest, adminId });
       if (res.data.success) {
         setQuests([...quests, res.data.data]);
         setNewQuest({
@@ -146,7 +169,8 @@ export default function VoiceStatsStyleDashboard() {
 
   const handleDeleteQuest = async (templateId: string) => {
     try {
-      await api.delete(`/guilds/${guildId}/quests/${templateId}`);
+      const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
+      await api.delete(`/guilds/${guildId}/quests/${templateId}`, { data: { adminId } });
       setQuests(quests.filter(q => q._id !== templateId));
     } catch (err) {
       alert('Görev silinemedi.');
@@ -156,7 +180,8 @@ export default function VoiceStatsStyleDashboard() {
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await api.post(`/guilds/${guildId}/shop`, newItem);
+      const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
+      const res = await api.post(`/guilds/${guildId}/shop`, { ...newItem, adminId });
       if (res.data.success) {
         setShopItems([...shopItems, res.data.data]);
         setNewItem({ name: '', description: '', price: 150, roleId: 'none' });
@@ -168,18 +193,61 @@ export default function VoiceStatsStyleDashboard() {
 
   const handleDeleteItem = async (itemId: string) => {
     try {
-      await api.delete(`/guilds/${guildId}/shop/${itemId}`);
+      const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
+      await api.delete(`/guilds/${guildId}/shop/${itemId}`, { headers: { 'x-admin-id': adminId } });
       setShopItems(shopItems.filter(i => i._id !== itemId));
     } catch (err) {
       alert('Eşya silinemedi.');
     }
   };
 
-  if (loading) {
+  // Oturum yükleniyor durumu
+  if (status === 'loading' || loading) {
     return (
       <div className="min-h-screen bg-[#0b0e14] flex items-center justify-center text-slate-400">
         <RotateCw className="w-8 h-8 animate-spin text-emerald-400 mr-3" />
-        QuestCord Masası Yükleniyor...
+        Güvenlik doğrulaması yapılıyor...
+      </div>
+    );
+  }
+
+  // Oturum açılmamışsa
+  if (status === 'unauthenticated') {
+    return (
+      <div className="min-h-screen bg-[#0b0e14] flex items-center justify-center text-white">
+        <div className="p-8 bg-[#0e121b] border border-red-500/30 rounded-2xl text-center space-y-4 max-w-md shadow-2xl">
+          <div className="w-12 h-12 bg-red-500/10 text-red-400 rounded-xl flex items-center justify-center mx-auto border border-red-500/20">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-black text-white">Oturum Gerekli</h1>
+          <p className="text-xs text-slate-400">Bu sunucu paneline erişebilmek için lütfen giriş yapın.</p>
+          <a href="/login" className="inline-block px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold rounded-xl transition">
+            Giriş Yap
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  // Yetkisi yoksa veya sunucu bulunamadıysa (Güvenlik Kilidi)
+  if (authorized === false) {
+    return (
+      <div className="min-h-screen bg-[#0b0e14] flex items-center justify-center text-white">
+        <div className="p-8 bg-[#0e121b] border border-red-500/30 rounded-2xl text-center space-y-4 max-w-md shadow-2xl">
+          <div className="w-12 h-12 bg-red-500/10 text-red-400 rounded-xl flex items-center justify-center mx-auto border border-red-500/20">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-black text-red-400">Erişim Engellendi</h1>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Bu sunucunun yönetim paneline erişim izniniz yok ya da sunucu bulunamadı.
+          </p>
+          <Link 
+            href="/dashboard" 
+            className="inline-block px-5 py-2.5 bg-[#141a27] hover:bg-[#1c2333] border border-[#1e273a] text-xs font-bold rounded-xl transition text-white"
+          >
+            ← Sunucularıma Geri Dön
+          </Link>
+        </div>
       </div>
     );
   }
@@ -200,7 +268,7 @@ export default function VoiceStatsStyleDashboard() {
               <span className="font-bold text-white tracking-wide text-lg">QuestCord</span>
             </Link>
             <button 
-              onClick={fetchData}
+              onClick={checkAuthAndFetchData}
               title="Yenile" 
               className="p-2 text-slate-400 hover:text-white hover:bg-[#161d2d] rounded-xl transition"
             >

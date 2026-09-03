@@ -1,13 +1,68 @@
 const express = require('express');
 const cors = require('cors');
+const rateLimit = require('express-rate-limit');
+const mongoSanitize = require('express-mongo-sanitize');
+const helmet = require('helmet');
 const { RoleQuestTemplate, Item, User, Quest, AuditLog } = require('../database/db');
 
 function startApiServer(client) {
     const app = express();
     const PORT = process.env.API_PORT || 5000;
 
-    app.use(cors({ origin: '*' }));
+    // --- HTTP GÜVENLİK BAŞLIKLARI (HELMET) ---
+    app.use(helmet());
+
+    // --- GÜVENLİ CORS YAPILANDIRMASI ---
+    const allowedOrigins = [
+        'http://localhost:3000',          // Yerel bilgisayar testi için
+        'http://77.90.53.245:3000'        // Sunucu IP adresin
+        // 'https://senindomainin.com'    // İleride alan adı alırsan buraya ekleyebilirsin
+    ];
+
+    app.use(cors({
+        origin: function (origin, callback) {
+            // Postman, cURL veya sunucu içi isteklerde origin tanımsız (undefined) gelir, geçmesine izin ver.
+            // İzin verilenler listesinde olan adreslerin geçmesine izin ver.
+            if (!origin || allowedOrigins.indexOf(origin) !== -1) {
+                callback(null, true);
+            } else {
+                // Listede olmayan yabancı bir web sitesi istek attığında doğrudan reddet!
+                callback(new Error('CORS Politikası Nedeniyle Engellendi!'));
+            }
+        },
+        credentials: true,                    // Çerezlerin (NextAuth oturumları) taşınabilmesi için şart
+        methods: ['GET', 'POST', 'DELETE', 'PUT'], // Sadece izin verilen HTTP metotları
+        allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-id'] // İzin verilen başlıklar
+    }));
+    // ------------------------------------
+
     app.use(express.json());
+
+    // --- NoSQL INJECTION KORUMASI ---
+    // Gelen body, query ve params içindeki zararlı $ ve . karakterlerini otomatik temizler
+    app.use(mongoSanitize());
+    // ---------------------------------
+
+    // --- RATE LIMITER KORUMALARI ---
+    
+    // 1. Genel Sınır: Tüm API rotaları için (Örn: 15 dakikada en fazla 300 istek)
+    const generalLimiter = rateLimit({
+        windowMs: 15 * 60 * 1000, 
+        max: 300, 
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { success: false, error: 'Çok fazla istek gönderdiniz. Lütfen 15 dakika sonra tekrar deneyin.' }
+    });
+
+    // 2. Sıkı Sınır: Hassas işlemler (Bakiye, Mağaza, Görev yönetimi) için (Örn: 1 dakikada en fazla 20 istek)
+    const strictLimiter = rateLimit({
+        windowMs: 60 * 1000,
+        max: 20,
+        message: { success: false, error: 'Çok hızlı işlem yaptınız! Lütfen birkaç saniye bekleyin.' }
+    });
+
+    // Genel limiti tüm API'lere uyguluyoruz
+    app.use('/api/', generalLimiter);
 
     // Botun bulundugu sunucular listesi
     app.get('/api/guilds', (req, res) => {
@@ -48,7 +103,8 @@ function startApiServer(client) {
             res.status(500).json({ success: false, error: err.message });
         }
     });
-    // Gorev API'leri
+
+    // --- GÜVENLİ GÖREV API'LERİ ---
     app.get('/api/guilds/:guildId/quests', async (req, res) => {
         try {
             const quests = await RoleQuestTemplate.find({ guildId: req.params.guildId });
@@ -58,11 +114,24 @@ function startApiServer(client) {
         }
     });
 
-    app.post('/api/guilds/:guildId/quests', async (req, res) => {
+    app.post('/api/guilds/:guildId/quests', strictLimiter, async (req, res) => {
         try {
-            const { questType, title, description, targetCount, rewardCoins, rewardXp, roleId } = req.body;
+            const { guildId } = req.params;
+            const { questType, title, description, targetCount, rewardCoins, rewardXp, roleId, adminId } = req.body;
+
+            // Güvenlik: Admin ID kontrolü
+            if (!adminId) return res.status(401).json({ success: false, error: 'Yetkilendirme kimligi (adminId) eksik.' });
+
+            const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+            if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
+
+            const adminMember = await guild.members.fetch(adminId).catch(() => null);
+            if (!adminMember || !adminMember.permissions.has('Administrator')) {
+                return res.status(403).json({ success: false, error: 'Bu islemi gerceklestirmek icin sunucuda Yonetici yetkisine sahip olmalisiniz.' });
+            }
+
             const newQuest = await RoleQuestTemplate.create({
-                guildId: req.params.guildId,
+                guildId,
                 roleId: roleId || 'everyone',
                 questType,
                 title,
@@ -77,11 +146,24 @@ function startApiServer(client) {
         }
     });
 
-    app.delete('/api/guilds/:guildId/quests/:templateId', async (req, res) => {
+    app.delete('/api/guilds/:guildId/quests/:templateId', strictLimiter, async (req, res) => {
         try {
-            const template = await RoleQuestTemplate.findByIdAndDelete(req.params.templateId);
+            const { guildId, templateId } = req.params;
+            const adminId = req.headers['x-admin-id'] || req.query.adminId || req.body.adminId;
+
+            if (!adminId) return res.status(401).json({ success: false, error: 'Yetkilendirme kimligi (adminId) eksik.' });
+
+            const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+            if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
+
+            const adminMember = await guild.members.fetch(adminId).catch(() => null);
+            if (!adminMember || !adminMember.permissions.has('Administrator')) {
+                return res.status(403).json({ success: false, error: 'Bu islemi gerceklestirmek icin sunucuda Yonetici yetkisine sahip olmalisiniz.' });
+            }
+
+            const template = await RoleQuestTemplate.findByIdAndDelete(templateId);
             if (template) {
-                await Quest.deleteMany({ guildId: req.params.guildId, title: template.title });
+                await Quest.deleteMany({ guildId, title: template.title });
             }
             res.json({ success: true, message: 'Gorev silindi.' });
         } catch (err) {
@@ -89,7 +171,7 @@ function startApiServer(client) {
         }
     });
 
-    // Magaza API'leri
+    // --- GÜVENLİ MAĞAZA API'LERİ ---
     app.get('/api/guilds/:guildId/shop', async (req, res) => {
         try {
             const items = await Item.find({ guildId: req.params.guildId });
@@ -99,10 +181,21 @@ function startApiServer(client) {
         }
     });
 
-    app.post('/api/guilds/:guildId/shop', async (req, res) => {
+    app.post('/api/guilds/:guildId/shop', strictLimiter, async (req, res) => {
         try {
-            const { name, description, price, roleId, adminId } = req.body; // adminId'yi de alıyoruz
+            const { name, description, price, roleId, adminId } = req.body;
             const guildId = req.params.guildId;
+
+            // Güvenlik: Admin ID kontrolü
+            if (!adminId) return res.status(401).json({ success: false, error: 'Yetkilendirme kimligi (adminId) eksik.' });
+
+            const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+            if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
+
+            const adminMember = await guild.members.fetch(adminId).catch(() => null);
+            if (!adminMember || !adminMember.permissions.has('Administrator')) {
+                return res.status(403).json({ success: false, error: 'Bu islemi gerceklestirmek icin sunucuda Yonetici yetkisine sahip olmalisiniz.' });
+            }
 
             const newItem = await Item.create({
                 guildId,
@@ -112,23 +205,13 @@ function startApiServer(client) {
                 roleId: roleId === 'none' || !roleId ? null : roleId
             });
 
-            // --- BURAYA AUDIT LOG EKLEDİK ---
+            // Audit Log
             try {
-                let actorName = 'Admin';
-                if (adminId) {
-                    const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
-                    if (guild) {
-                        const adminMember = await guild.members.fetch(adminId).catch(() => null);
-                        if (adminMember) {
-                            actorName = adminMember.user.globalName || adminMember.user.username;
-                        }
-                    }
-                }
-
+                let actorName = adminMember.user.globalName || adminMember.user.username;
                 await AuditLog.create({
                     guildId,
                     action: 'item_create',
-                    actorId: adminId || null,
+                    actorId: adminId,
                     actorName: actorName,
                     itemName: name,
                     price: Number(price),
@@ -137,7 +220,6 @@ function startApiServer(client) {
             } catch (logErr) {
                 console.error('Shop audit log error:', logErr.message);
             }
-            // ---------------------------------
 
             res.status(201).json({ success: true, data: newItem });
         } catch (err) {
@@ -145,32 +227,30 @@ function startApiServer(client) {
         }
     });
 
-    app.delete('/api/guilds/:guildId/shop/:itemId', async (req, res) => {
+    app.delete('/api/guilds/:guildId/shop/:itemId', strictLimiter, async (req, res) => {
         try {
             const { guildId, itemId } = req.params;
-            const adminId = req.headers['x-admin-id'] || req.query.adminId; // Veya isteğe göre admin bilgisini alabiliriz
+            const adminId = req.headers['x-admin-id'] || req.query.adminId || req.body.adminId;
 
-            // Silinmeden önce eşya adını bulalım ki logda "Item Deleted: [İsim]" yazabilelim
+            if (!adminId) return res.status(401).json({ success: false, error: 'Yetkilendirme kimligi (adminId) eksik.' });
+
+            const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+            if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
+
+            const adminMember = await guild.members.fetch(adminId).catch(() => null);
+            if (!adminMember || !adminMember.permissions.has('Administrator')) {
+                return res.status(403).json({ success: false, error: 'Bu islemi gerceklestirmek icin sunucuda Yonetici yetkisine sahip olmalisiniz.' });
+            }
+
             const deletedItem = await Item.findByIdAndDelete(itemId);
             
             if (deletedItem) {
-                // --- SİLME İŞLEMİ İÇİN AUDIT LOG EKLEDİK ---
                 try {
-                    let actorName = 'Admin';
-                    if (adminId) {
-                        const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
-                        if (guild) {
-                            const adminMember = await guild.members.fetch(adminId).catch(() => null);
-                            if (adminMember) {
-                                actorName = adminMember.user.globalName || adminMember.user.username;
-                            }
-                        }
-                    }
-
+                    let actorName = adminMember.user.globalName || adminMember.user.username;
                     await AuditLog.create({
                         guildId,
                         action: 'item_delete',
-                        actorId: adminId || null,
+                        actorId: adminId,
                         actorName: actorName,
                         itemName: deletedItem.name,
                         price: deletedItem.price,
@@ -179,7 +259,6 @@ function startApiServer(client) {
                 } catch (logErr) {
                     console.error('Shop delete audit log error:', logErr.message);
                 }
-                // -------------------------------------------
             }
 
             res.json({ success: true, message: 'Esya silindi.' });
@@ -232,8 +311,8 @@ function startApiServer(client) {
         }
     });
 
-    // Kullanici Bakiye / XP Ekleme veya Cikarma (Sadece Sunucu Y�neticisi)
-    app.post('/api/guilds/:guildId/users/:userId/adjust', async (req, res) => {
+    // Kullanici Bakiye / XP Ekleme veya Cikarma (Sadece Sunucu Yöneticisi)
+    app.post('/api/guilds/:guildId/users/:userId/adjust', strictLimiter, async (req, res) => {
         try {
             const { guildId, userId } = req.params;
             const { coins, xp, adminId, action } = req.body;
@@ -310,7 +389,7 @@ function startApiServer(client) {
 
             const adminMember = await guild.members.fetch(adminId).catch(() => null);
             if (!adminMember || !adminMember.permissions.has('Administrator')) {
-                return res.status(403).json({ success: false, error: 'Bu islemi gerceklestirmek icin sunucuda Yonetici (Administrator) yetkisine sahip olmalisiniz.' });
+                return res.status(403).json({ success: false, error: 'Bu islemi gerceklestirmek icin sunucuda Yonetici (Administrator) yetkisine sahip olmalisiniz.' + adminId + guildId });
             }
 
             const filter = { guildId };
