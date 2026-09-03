@@ -31,6 +31,8 @@ const ACTION_CONFIG: Record<string, { label: string; icon: any; color: string; b
   item_purchase:    { label: 'Shop Purchase',   icon: ShoppingCart, color: 'text-blue-400',   bg: 'bg-blue-500/10',     border: 'border-blue-500/30' },
   item_create:      { label: 'Item Created',    icon: Plus,       color: 'text-green-400',    bg: 'bg-green-500/10',    border: 'border-green-500/30' },
   item_delete:      { label: 'Item Deleted',    icon: Minus,      color: 'text-red-400',      bg: 'bg-red-500/10',      border: 'border-red-500/30' },
+  quest_create:     { label: 'Quest Created',   icon: Plus,       color: 'text-indigo-400',   bg: 'bg-indigo-500/10',   border: 'border-indigo-500/30' },
+  quest_delete:     { label: 'Quest Deleted',   icon: Minus,      color: 'text-purple-400',   bg: 'bg-purple-500/10',   border: 'border-purple-500/30' },
 };
 
 const DEFAULT_CONFIG = { label: 'Unknown', icon: Shield, color: 'text-slate-400', bg: 'bg-slate-500/10', border: 'border-slate-500/30' };
@@ -105,7 +107,9 @@ export default function AuditLogs({ guildId, session, setActiveTab }: Props) {
     'coins_xp_remove', 
     'item_purchase', 
     'item_create', 
-    'item_delete'
+    'item_delete',
+    'quest_create',
+    'quest_delete'
   ];
 
   return (

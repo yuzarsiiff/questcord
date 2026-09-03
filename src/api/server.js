@@ -125,6 +125,23 @@ function startApiServer(client) {
                 rewardCoins: Number(rewardCoins) || 0,
                 rewardXp: Number(rewardXp) || 0
             });
+            
+            // Audit log for quest creation
+            try {
+                let actorName = adminMember.user.globalName || adminMember.user.username;
+                await AuditLog.create({
+                    guildId,
+                    action: 'quest_create',
+                    actorId: adminId,
+                    actorName: actorName,
+                    targetId: newQuest._id,
+                    targetName: newQuest.title,
+                    details: `Created quest: ${newQuest.title}`
+                });
+            } catch (logErr) {
+                console.error('Quest create audit log error:', logErr.message);
+            }
+            
             res.status(201).json({ success: true, data: newQuest });
         } catch (err) {
             res.status(400).json({ success: false, error: err.message });
@@ -149,8 +166,25 @@ function startApiServer(client) {
             const template = await RoleQuestTemplate.findByIdAndDelete(templateId);
             if (template) {
                 await Quest.deleteMany({ guildId, title: template.title });
+                
+                // Audit log for quest deletion
+                try {
+                    let actorName = adminMember.user.globalName || adminMember.user.username;
+                    await AuditLog.create({
+                        guildId,
+                        action: 'quest_delete',
+                        actorId: adminId,
+                        actorName: actorName,
+                        targetId: template._id,
+                        targetName: template.title,
+                        details: `Deleted quest: ${template.title}`
+                    });
+                } catch (logErr) {
+                    console.error('Quest delete audit log error:', logErr.message);
+                }
+                
+                res.json({ success: true, message: 'Gorev silindi.' });
             }
-            res.json({ success: true, message: 'Gorev silindi.' });
         } catch (err) {
             res.status(500).json({ success: false, error: err.message });
         }
