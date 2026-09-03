@@ -1,7 +1,6 @@
 const express = require('express');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
-const mongoSanitize = require('express-mongo-sanitize');
 const helmet = require('helmet');
 const { RoleQuestTemplate, Item, User, Quest, AuditLog } = require('../database/db');
 
@@ -40,10 +39,11 @@ function startApiServer(client) {
 
     // --- NoSQL INJECTION KORUMASI ---
     // Gelen body, query ve params içindeki zararlı $ ve . karakterlerini otomatik temizler
-    app.use(mongoSanitize({
-    replaceWith: '_',
-    allowDots: false
-    }));
+    app.use((req, res, next) => {
+    if (req.body) mongoSanitize.sanitize(req.body);
+    if (req.params) mongoSanitize.sanitize(req.params);
+    next();
+    });
     // ---------------------------------
 
     // --- RATE LIMITER KORUMALARI ---
