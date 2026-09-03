@@ -40,7 +40,10 @@ function startApiServer(client) {
 
     // --- NoSQL INJECTION KORUMASI ---
     // Gelen body, query ve params içindeki zararlı $ ve . karakterlerini otomatik temizler
-    app.use(mongoSanitize());
+    app.use(mongoSanitize({
+    replaceWith: '_',
+    allowDots: false
+    }));
     // ---------------------------------
 
     // --- RATE LIMITER KORUMALARI ---
