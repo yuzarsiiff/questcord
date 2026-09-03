@@ -20,35 +20,20 @@ function startApiServer(client) {
 
     app.use(cors({
         origin: function (origin, callback) {
-            // Postman, cURL veya sunucu içi isteklerde origin tanımsız (undefined) gelir, geçmesine izin ver.
-            // İzin verilenler listesinde olan adreslerin geçmesine izin ver.
             if (!origin || allowedOrigins.indexOf(origin) !== -1) {
                 callback(null, true);
             } else {
-                // Listede olmayan yabancı bir web sitesi istek attığında doğrudan reddet!
                 callback(new Error('CORS Politikası Nedeniyle Engellendi!'));
             }
         },
-        credentials: true,                    // Çerezlerin (NextAuth oturumları) taşınabilmesi için şart
-        methods: ['GET', 'POST', 'DELETE', 'PUT'], // Sadece izin verilen HTTP metotları
-        allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-id'] // İzin verilen başlıklar
+        credentials: true,                    
+        methods: ['GET', 'POST', 'DELETE', 'PUT'], 
+        allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-id'] 
     }));
-    // ------------------------------------
 
     app.use(express.json());
 
-    // --- NoSQL INJECTION KORUMASI ---
-    // Gelen body, query ve params içindeki zararlı $ ve . karakterlerini otomatik temizler
-    app.use((req, res, next) => {
-    if (req.body) mongoSanitize.sanitize(req.body);
-    if (req.params) mongoSanitize.sanitize(req.params);
-    next();
-    });
-    // ---------------------------------
-
     // --- RATE LIMITER KORUMALARI ---
-    
-    // 1. Genel Sınır: Tüm API rotaları için (Örn: 15 dakikada en fazla 300 istek)
     const generalLimiter = rateLimit({
         windowMs: 15 * 60 * 1000, 
         max: 300, 
@@ -57,14 +42,12 @@ function startApiServer(client) {
         message: { success: false, error: 'Çok fazla istek gönderdiniz. Lütfen 15 dakika sonra tekrar deneyin.' }
     });
 
-    // 2. Sıkı Sınır: Hassas işlemler (Bakiye, Mağaza, Görev yönetimi) için (Örn: 1 dakikada en fazla 20 istek)
     const strictLimiter = rateLimit({
         windowMs: 60 * 1000,
         max: 20,
         message: { success: false, error: 'Çok hızlı işlem yaptınız! Lütfen birkaç saniye bekleyin.' }
     });
 
-    // Genel limiti tüm API'lere uyguluyoruz
     app.use('/api/', generalLimiter);
 
     // Botun bulundugu sunucular listesi
@@ -122,7 +105,6 @@ function startApiServer(client) {
             const { guildId } = req.params;
             const { questType, title, description, targetCount, rewardCoins, rewardXp, roleId, adminId } = req.body;
 
-            // Güvenlik: Admin ID kontrolü
             if (!adminId) return res.status(401).json({ success: false, error: 'Yetkilendirme kimligi (adminId) eksik.' });
 
             const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
@@ -189,7 +171,6 @@ function startApiServer(client) {
             const { name, description, price, roleId, adminId } = req.body;
             const guildId = req.params.guildId;
 
-            // Güvenlik: Admin ID kontrolü
             if (!adminId) return res.status(401).json({ success: false, error: 'Yetkilendirme kimligi (adminId) eksik.' });
 
             const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
@@ -208,7 +189,6 @@ function startApiServer(client) {
                 roleId: roleId === 'none' || !roleId ? null : roleId
             });
 
-            // Audit Log
             try {
                 let actorName = adminMember.user.globalName || adminMember.user.username;
                 await AuditLog.create({
@@ -314,7 +294,7 @@ function startApiServer(client) {
         }
     });
 
-    // Kullanici Bakiye / XP Ekleme veya Cikarma (Sadece Sunucu Yöneticisi)
+    // Kullanici Bakiye / XP Ekleme veya Cikarma
     app.post('/api/guilds/:guildId/users/:userId/adjust', strictLimiter, async (req, res) => {
         try {
             const { guildId, userId } = req.params;
@@ -356,7 +336,6 @@ function startApiServer(client) {
                 { upsert: true, returnDocument: 'after' }
             );
 
-            // Audit log kaydi yaz
             try {
                 const logAction = action === 'add' ? (coinDelta && xpDelta ? 'coins_xp_add' : coinDelta ? 'coins_add' : 'xp_add') : (coinDelta && xpDelta ? 'coins_xp_remove' : coinDelta ? 'coins_remove' : 'xp_remove');
                 await AuditLog.create({
@@ -379,7 +358,7 @@ function startApiServer(client) {
         }
     });
 
-    // Denetim Kayitlari (Audit Logs) - Sadece Yonetici
+    // Denetim Kayitlari (Audit Logs)
     app.get('/api/guilds/:guildId/audit-logs', async (req, res) => {
         try {
             const { guildId } = req.params;
@@ -392,7 +371,7 @@ function startApiServer(client) {
 
             const adminMember = await guild.members.fetch(adminId).catch(() => null);
             if (!adminMember || !adminMember.permissions.has('Administrator')) {
-                return res.status(403).json({ success: false, error: 'Bu islemi gerceklestirmek icin sunucuda Yonetici (Administrator) yetkisine sahip olmalisiniz.' + adminId + guildId });
+                return res.status(403).json({ success: false, error: 'Bu islemi gerceklestirmek icin sunucuda Yonetici (Administrator) yetkisine sahip olmalisiniz.' });
             }
 
             const filter = { guildId };
