@@ -55,6 +55,28 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   };
 
+  // YENİ EKLENEN: Sinyal geldiği an veritabanını beklemeden sayıyı yerel olarak +1 veya -1 yapar
+  useEffect(() => {
+    const handleQuestUpdate = (e: any) => {
+      if (e.detail === 'increase') setQuestsCount(prev => prev + 1);
+      if (e.detail === 'decrease') setQuestsCount(prev => Math.max(0, prev - 1));
+    };
+
+    const handleShopUpdate = (e: any) => {
+      if (e.detail === 'increase') setShopCount(prev => prev + 1);
+      if (e.detail === 'decrease') setShopCount(prev => Math.max(0, prev - 1));
+    };
+
+    window.addEventListener('questUpdate', handleQuestUpdate);
+    window.addEventListener('shopUpdate', handleShopUpdate);
+
+    return () => {
+      window.removeEventListener('questUpdate', handleQuestUpdate);
+      window.removeEventListener('shopUpdate', handleShopUpdate);
+    };
+  }, []);
+
+
   useEffect(() => {
     if (status === 'authenticated' && guildId) {
       checkAuthAndFetchBasicData();
