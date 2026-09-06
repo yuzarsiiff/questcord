@@ -15,7 +15,7 @@ module.exports = {
                 )
         )
         .addSubcommand(sub =>
-            sub.setName('close') // BURASI DÜZELTİLDİ (setName)
+            sub.setName('close')
                 .setDescription('Closes the current support ticket channel.')
         ),
 
@@ -36,7 +36,7 @@ module.exports = {
             try {
                 const existing = await Ticket.findOne({ guildId, userId: user.id, status: 'open' });
                 if (existing) {
-                    return interaction.editReply({ content: `❌ You already have an open ticket channel: <#${existing.channelId}>` });
+                    return interaction.editReply({ content: `❌ Zaten açık bir destek talebiniz bulunuyor: <#${existing.channelId}>` });
                 }
 
                 const channelName = `ticket-${user.username}`.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -55,7 +55,7 @@ module.exports = {
                         },
                         {
                             id: interaction.client.user.id,
-                            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory],
+                            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels],
                         },
                     ],
                 });
@@ -79,19 +79,19 @@ module.exports = {
 
                 const embed = new EmbedBuilder()
                     .setColor('#10b981')
-                    .setTitle('🎫 Support Ticket Created')
-                    .setDescription(`Hello ${user}, our support team will assist you as soon as possible.\n\n**Topic:** ${konu}\n\n🔒 To close this ticket, type: \`/ticket close\``)
+                    .setTitle('🎫 Destek Talebi Oluşturuldu')
+                    .setDescription(`Merhaba ${user}, destek ekibimiz en kısa sürede sizinle ilgilenecektir.\n\n**Konu:** ${konu}\n\n🔒 Bu talebi kapatmak için: \`/ticket close\``)
                     .setTimestamp();
 
                 await ticketChannel.send({ content: `${user}`, embeds: [embed] });
 
                 await interaction.editReply({ 
-                    content: `Your support ticket has been created successfully! Channel: ${ticketChannel}` 
+                    content: `Destek talebi başarıyla oluşturuldu! Kanal: ${ticketChannel}` 
                 });
 
             } catch (err) {
                 console.error('Ticket creation error:', err);
-                await interaction.editReply({ content: 'An error occurred while creating the support ticket.' });
+                await interaction.editReply({ content: `❌ Ticket oluşturulurken hata oluştu: ${err.message}` });
             }
         }
 
@@ -102,7 +102,7 @@ module.exports = {
             const ticket = await Ticket.findOne({ guildId, channelId: channel.id, status: 'open' });
 
             if (!ticket && !isAdmin) {
-                return interaction.editReply({ content: '❌ This is not an active ticket channel or you do not have permission.' });
+                return interaction.editReply({ content: '❌ Bu kanal aktif bir destek talebi değil veya bu işlem için yetkiniz yok.' });
             }
 
             try {
@@ -111,7 +111,7 @@ module.exports = {
                     await ticket.save();
                 }
 
-                await interaction.editReply({ content: '🔒 Closing this ticket channel...' });
+                await interaction.editReply({ content: '🔒 Destek talebi kapatılıyor ve kanal siliniyor...' });
                 
                 setTimeout(async () => {
                     await channel.delete().catch(() => {});
@@ -119,7 +119,7 @@ module.exports = {
 
             } catch (err) {
                 console.error('Close ticket error:', err);
-                await interaction.editReply({ content: 'An error occurred while closing the ticket.' });
+                await interaction.editReply({ content: `❌ Kapatılırken hata oluştu: ${err.message}` });
             }
         }
     },
