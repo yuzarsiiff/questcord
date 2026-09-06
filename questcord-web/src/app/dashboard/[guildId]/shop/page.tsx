@@ -49,6 +49,7 @@ export default function ShopPage() {
       if (res.data.success) {
         setShopItems([...shopItems, res.data.data]);
         setNewItem({ name: '', description: '', price: 150, roleId: 'none' });
+        window.dispatchEvent(new Event('updateSidebar'));
       }
     } catch (err) {
       alert('Eşya eklenemedi.');
@@ -60,6 +61,7 @@ export default function ShopPage() {
       const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
       await api.delete(`/guilds/${guildId}/shop/${itemId}`, { headers: { 'x-admin-id': adminId } });
       setShopItems(shopItems.filter(i => i._id !== itemId));
+      window.dispatchEvent(new Event('updateSidebar'));
     } catch (err) {
       alert('Eşya silinemedi.');
     }

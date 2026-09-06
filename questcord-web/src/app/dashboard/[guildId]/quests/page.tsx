@@ -55,6 +55,8 @@ export default function QuestsPage() {
           title: '', description: '', questType: 'messages',
           targetCount: 10, rewardCoins: 100, rewardXp: 50, roleId: 'everyone'
         });
+
+        window.dispatchEvent(new Event('updateSidebar'));
       }
     } catch (err) {
       alert('Görev eklenirken hata oluştu.');
@@ -66,6 +68,8 @@ export default function QuestsPage() {
       const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
       await api.delete(`/guilds/${guildId}/quests/${templateId}`, { data: { adminId } });
       setQuests(quests.filter(q => q._id !== templateId));
+      
+      window.dispatchEvent(new Event('updateSidebar'));
     } catch (err) {
       alert('Görev silinemedi.');
     }

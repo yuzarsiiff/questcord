@@ -19,12 +19,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [authorized, setAuthorized] = useState<boolean | null>(null);
 
   const checkAuthAndFetchBasicData = async () => {
-    if (!session?.user) return;
-    try {
+  if (!session?.user) return;
+  try {
+     
+    // Sekme değiştirip geri gelindiğinde ekranı karartma, veriyi arkadan sessizce güncelle!
+    if (!guild) {
       setLoading(true);
-      
-      // Sadece yetki ve sidebar için gereken temel verileri çekiyoruz
-      const guildRes = await api.get(`/guilds/${guildId}`);
+    }
+    
+    const guildRes = await api.get(`/guilds/${guildId}`);
       
       if (!guildRes.data.success) {
         setAuthorized(false);
