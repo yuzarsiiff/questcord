@@ -336,6 +336,7 @@ function startApiServer(client) {
         }
     });
 
+    // Siteden yazılan mesajı hem veritabanına kaydet hem Discord kanalına ilet
     app.post('/api/guilds/:guildId/tickets/:ticketId/messages', strictLimiter, async (req, res) => {
         try {
             const { guildId, ticketId } = req.params;
@@ -364,7 +365,61 @@ function startApiServer(client) {
             });
 
             await ticket.save();
+
+            // Canlı olarak Discord kanalına gönder
+            try {
+                const channel = guild.channels.cache.get(ticket.channelId) || await guild.channels.fetch(ticket.channelId).catch(() => null);
+                if (channel) {
+                    const embed = new EmbedBuilder()
+                        .setColor('#5865F2')
+                        .setAuthor({ name: `Staff: ${adminName}`, iconURL: adminMember.user.displayAvatarURL() })
+                        .setDescription(message)
+                        .setTimestamp();
+                    
+                    await channel.send({ embeds: [embed] });
+                }
+            } catch (discordErr) {
+                console.error('Discord kanala mesaj iletilemedi:', discordErr.message);
+            }
+
             res.json({ success: true, data: ticket });
+        } catch (err) {
+            res.status(500).json({ success: false, error: err.message });
+        }
+    });
+
+    // Siteden ticket kapatma ve Discord kanalını silme
+    app.post('/api/guilds/:guildId/tickets/:ticketId/close', strictLimiter, async (req, res) => {
+        try {
+            const { guildId, ticketId } = req.params;
+            const { adminId } = req.body;
+
+            if (!adminId) return res.status(400).json({ success: false, error: 'Eksik parametre.' });
+
+            const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+            if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
+
+            const adminMember = await guild.members.fetch(adminId).catch(() => null);
+            if (!adminMember || !adminMember.permissions.has('Administrator')) {
+                return res.status(403).json({ success: false, error: 'Yönetici yetkiniz yok.' });
+            }
+
+            const ticket = await Ticket.findById(ticketId);
+            if (!ticket) return res.status(404).json({ success: false, error: 'Ticket bulunamadı.' });
+
+            ticket.status = 'closed';
+            await ticket.save();
+
+            try {
+                const channel = guild.channels.cache.get(ticket.channelId) || await guild.channels.fetch(ticket.channelId).catch(() => null);
+                if (channel) {
+                    await channel.delete();
+                }
+            } catch (e) {
+                console.error('Discord kanalı silinemedi:', e.message);
+            }
+
+            res.json({ success: true, message: 'Ticket kapatıldı ve kanal silindi.' });
         } catch (err) {
             res.status(500).json({ success: false, error: err.message });
         }

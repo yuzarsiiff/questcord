@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import api from '@/lib/api';
-import { LifeBuoy, Send, RotateCw, CheckCircle, MessageSquare } from 'lucide-react';
+import { LifeBuoy, Send, RotateCw, Lock } from 'lucide-react';
 
 export default function TicketsPage() {
   const { guildId } = useParams() as { guildId: string };
@@ -15,6 +15,7 @@ export default function TicketsPage() {
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
   const [replyMessage, setReplyMessage] = useState('');
   const [loading, setLoading] = useState(true);
+  const [closing, setClosing] = useState(false);
 
   // Ticket'ları sunucudan çek
   useEffect(() => {
@@ -58,6 +59,35 @@ export default function TicketsPage() {
       }
     } catch (err) {
       alert('Mesaj gönderilemedi.');
+    }
+  };
+
+  // Siteden Ticket Kapatma Fonksiyonu
+  const handleCloseTicket = async () => {
+    if (!selectedTicket) return;
+    if (!confirm('Bu ticketı kapatmak istediğinize emin misiniz? Discord kanalı kalıcı olarak silinecektir.')) return;
+
+    setClosing(true);
+    try {
+      const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
+      const res = await api.post(`/guilds/${guildId}/tickets/${selectedTicket._id}/close`, {
+        adminId
+      });
+
+      if (res.data.success) {
+        // Listeden sil veya durumunu closed yap
+        const updatedTickets = tickets.filter(t => t._id !== selectedTicket._id);
+        setTickets(updatedTickets);
+        setSelectedTicket(updatedTickets.length > 0 ? updatedTickets[0] : null);
+        alert('Ticket başarıyla kapatıldı ve Discord kanalı silindi.');
+      } else {
+        alert('Ticket kapatılamadı.');
+      }
+    } catch (err) {
+      console.error('Ticket kapatma hatası:', err);
+      alert('Sunucuyla iletişim kurulurken bir hata oluştu.');
+    } finally {
+      setClosing(false);
     }
   };
 
@@ -109,15 +139,24 @@ export default function TicketsPage() {
         <div className="lg:col-span-2 bg-[#0e121b] border border-[#1c2333] rounded-2xl flex flex-col justify-between overflow-hidden">
           {selectedTicket ? (
             <>
-              {/* Üst Bilgi */}
+              {/* Üst Bilgi ve Kapat Butonu */}
               <div className="p-4 bg-[#141a27] border-b border-[#1c2333] flex items-center justify-between">
                 <div>
                   <h3 className="font-bold text-white text-sm">Talep Sahibi: {selectedTicket.username}</h3>
                   <p className="text-[11px] text-slate-400">Konu: {selectedTicket.topic}</p>
                 </div>
-                <span className="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 font-semibold">
-                  Durum: {selectedTicket.status}
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 font-semibold">
+                    Durum: {selectedTicket.status}
+                  </span>
+                  <button
+                    onClick={handleCloseTicket}
+                    disabled={closing}
+                    className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition flex items-center gap-1.5 text-xs disabled:opacity-50"
+                  >
+                    <Lock className="w-3.5 h-3.5" /> {closing ? 'Kapatılıyor...' : 'Close Ticket'}
+                  </button>
+                </div>
               </div>
 
               {/* Mesaj Geçmişi */}
