@@ -16,7 +16,7 @@ module.exports = {
                 .addStringOption(option =>
                     option.setName('description')
                         .setDescription('Detailed explanation of your issue.')
-                        .setRequired(false) // İsteğe bağlı
+                        .setRequired(false)
                 )
         )
         .addSubcommand(sub =>
@@ -83,7 +83,8 @@ module.exports = {
                         },
                         {
                             id: interaction.client.user.id,
-                            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionDestBits?.ReadMessageHistory || PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels],
+                            // BURASI DÜZELTİLDİ: Hatalı olan PermissionDestBits kaldırıldı
+                            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels],
                         },
                     ],
                 });
@@ -139,7 +140,7 @@ module.exports = {
                     await ticket.save();
                 }
 
-                await interaction.editReply({ content: '🔒 Closing this support ticket channel ticket...' });
+                await interaction.editReply({ content: '🔒 Closing this support ticket channel...' });
                 
                 setTimeout(async () => {
                     await channel.delete().catch(() => {});
