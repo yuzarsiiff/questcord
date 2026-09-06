@@ -3,29 +3,29 @@ const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('help')
-        .setDescription('Show all bot commands and usage guide.'),
+        .setDescription('Shows all bot commands and usage guide.'),
 
     async execute(interaction) {
         const embed = new EmbedBuilder()
-            .setColor(0x5865F2)
+            .setColor(0x10b981)
             .setTitle('📖 QuestCord — Command Guide')
-            .setDescription('Below is a list of all commands you can use in this server:')
+            .setDescription('Here is the list of all available commands you can use in this server:')
             .addFields(
                 {
-                    name: '👤 Profile & Level',
-                    value: '`/profile` — Shows your profile, level, and rank.\n`/daily` — Collect your daily QuestCoin and XP bonus.\n`/quest` — Shows your daily quests and gives rewards.'
+                    name: '👤 Profile & Quests',
+                    value: '`/profile` — Shows your profile, level, and ranking.\n`/daily` — Collect your daily QuestCoin and XP bonus.\n`/quests` — Views your daily quests and claims rewards.'
                 },
                 {
                     name: '🛒 Shop & Economy',
-                    value: '`/shop` — Lists items in the server shop.\n`/buy` — Buys the specified item from the shop.\n`/givecoins` — Transfers coins to another user.'
+                    value: '`/shop` — Lists items available in the server shop.\n`/_buy_` — Buys a specified item from the shop.\n`/inventory` — Shows the items you own in your inventory.'
                 },
                 {
-                    name: '🎰 Chance Games',
-                    value: '`/coinflip` — Flip a coin to double your money.\n`/slots` — Spin the slot machine.\n`/blackjack` — Play 21 (Blackjack) against the bot.'
+                    name: '🎫 Support & Giveaway',
+                    value: '`/ticket` — Creates a new support ticket.\n`/giveaway` — Views or joins active giveaways in the server.'
                 },
                 {
-                    name: '⚙️ Admin Commands',
-                    value: '`/additem` — Adds a new item/role to the shop *(Requires Admin permission)*.'
+                    name: '🎰 Fun & Games',
+                    value: '`/coinflip` — Flip a coin to double your balance.\n`/slots` — Spin the slot machine.\n`/blackjack` — Play 21 (Blackjack) against the bot.'
                 }
             )
             .setFooter({ text: `${interaction.guild.name} • QuestCord Bot` })

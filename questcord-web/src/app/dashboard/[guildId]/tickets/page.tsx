@@ -1,0 +1,161 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
+import Link from 'next/link';
+import { useSession } from 'next-auth/react';
+import api from '@/lib/api';
+import { LifeBuoy, Send, RotateCw, CheckCircle, MessageSquare } from 'lucide-react';
+
+export default function TicketsPage() {
+  const { guildId } = useParams() as { guildId: string };
+  const { data: session } = useSession();
+
+  const [tickets, setTickets] = useState<any[]>([]);
+  const [selectedTicket, setSelectedTicket] = useState<any>(null);
+  const [replyMessage, setReplyMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  // Ticket'ları sunucudan çek
+  useEffect(() => {
+    const fetchTickets = async () => {
+      try {
+        const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
+        const res = await api.get(`/guilds/${guildId}/tickets?adminId=${adminId}`);
+        if (res.data.success) {
+          setTickets(res.data.data);
+          if (res.data.data.length > 0 && !selectedTicket) {
+            setSelectedTicket(res.data.data[0]); // İlk ticket'ı seçili getir
+          }
+        }
+      } catch (err) {
+        console.error('Ticketlar çekilemedi:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    if (guildId && session) fetchTickets();
+  }, [guildId, session]);
+
+  // Panele mesaj gönderme fonksiyonu
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!replyMessage.trim() || !selectedTicket) return;
+
+    try {
+      const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
+      const res = await api.post(`/guilds/${guildId}/tickets/${selectedTicket._id}/messages`, {
+        message: replyMessage,
+        adminId
+      });
+
+      if (res.data.success) {
+        setSelectedTicket(res.data.data);
+        setReplyMessage('');
+        
+        // Listeyi güncelle
+        setTickets(tickets.map(t => t._id === res.data.data._id ? res.data.data : t));
+      }
+    } catch (err) {
+      alert('Mesaj gönderilemedi.');
+    }
+  };
+
+  if (loading) return <div className="flex justify-center p-12"><RotateCw className="w-8 h-8 animate-spin text-emerald-500" /></div>;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-black text-white flex items-center gap-2">
+            <LifeBuoy className="w-6 h-6 text-emerald-400" /> Destek Talepleri (Tickets)
+          </h2>
+          <p className="text-xs text-slate-400 mt-1">Discord sunucusundaki aktif destek taleplerini buradan yönetin.</p>
+        </div>
+        <Link href={`/dashboard/${guildId}`} className="text-xs text-slate-400 hover:text-white">
+          ← Geri Dön
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[600px]">
+        {/* Sol Taraf: Ticket Listesi */}
+        <div className="bg-[#0e121b] border border-[#1c2333] rounded-2xl overflow-y-auto p-3 space-y-2">
+          {tickets.length === 0 ? (
+            <div className="p-8 text-center text-slate-500 text-xs">Aktif destek talebi bulunmuyor.</div>
+          ) : (
+            tickets.map((t) => (
+              <div
+                key={t._id}
+                onClick={() => setSelectedTicket(t)}
+                className={`p-3 rounded-xl cursor-pointer transition border ${
+                  selectedTicket?._id === t._id
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-white'
+                    : 'bg-[#141a27] border-[#1e273a] text-slate-400 hover:border-[#2a344d]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-white">{t.username || 'Kullanıcı'}</span>
+                  <span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${t.status === 'open' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
+                    {t.status === 'open' ? 'Açık' : 'Kapalı'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400 mt-1 truncate">{t.topic || 'Destek Talebi'}</p>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Sağ Taraf: Mesajlaşma Alanı */}
+        <div className="lg:col-span-2 bg-[#0e121b] border border-[#1c2333] rounded-2xl flex flex-col justify-between overflow-hidden">
+          {selectedTicket ? (
+            <>
+              {/* Üst Bilgi */}
+              <div className="p-4 bg-[#141a27] border-b border-[#1c2333] flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-white text-sm">Talep Sahibi: {selectedTicket.username}</h3>
+                  <p className="text-[11px] text-slate-400">Konu: {selectedTicket.topic}</p>
+                </div>
+                <span className="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 font-semibold">
+                  Durum: {selectedTicket.status}
+                </span>
+              </div>
+
+              {/* Mesaj Geçmişi */}
+              <div className="p-4 overflow-y-auto space-y-3 flex-1">
+                {selectedTicket.messages && selectedTicket.messages.map((m: any, idx: number) => (
+                  <div key={idx} className={`flex flex-col ${m.isAdmin ? 'items-end' : 'items-start'}`}>
+                    <div className={`max-w-[80%] p-3 rounded-2xl text-xs ${m.isAdmin ? 'bg-emerald-600 text-white' : 'bg-[#141a27] border border-[#1e273a] text-slate-200'}`}>
+                      <div className="flex items-center gap-2 mb-1 text-[10px] opacity-70">
+                        <span className="font-bold">{m.senderName}</span>
+                        <span>{new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      </div>
+                      <p>{m.message}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Mesaj Gönderme Formu */}
+              <form onSubmit={handleSendMessage} className="p-3 bg-[#141a27] border-t border-[#1c2333] flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Yönetici olarak yanıt yaz..."
+                  value={replyMessage}
+                  onChange={(e) => setReplyMessage(e.target.value)}
+                  className="flex-1 bg-[#0e121b] border border-[#1e273a] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                />
+                <button type="submit" className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-bold rounded-xl transition flex items-center gap-1 text-xs">
+                  <Send className="w-3.5 h-3.5" /> Gönder
+                </button>
+              </form>
+            </>
+          ) : (
+            <div className="flex-1 flex items-center justify-center text-slate-500 text-xs">
+              Görüntülemek için soldan bir destek talebi seçin.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

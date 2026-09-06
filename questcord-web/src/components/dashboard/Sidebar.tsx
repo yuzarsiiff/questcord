@@ -12,7 +12,8 @@ import {
   ChevronDown, 
   RotateCw, 
   ShieldAlert, 
-  Shield 
+  Shield,
+  LifeBuoy 
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -20,10 +21,11 @@ interface SidebarProps {
   guild: any;
   questsCount?: number;
   shopCount?: number;
+  ticketsCount?: number;
   onRefresh: () => void;
 }
 
-export default function Sidebar({ guildId, guild, questsCount = 0, shopCount = 0, onRefresh }: SidebarProps) {
+export default function Sidebar({ guildId, guild, questsCount = 0, shopCount = 0, ticketsCount = 0, onRefresh }: SidebarProps) {
   const pathname = usePathname(); // Şu anki URL'i almak için
 
   // Hangi sayfanın aktif olduğunu URL'den anlıyoruz
@@ -33,6 +35,7 @@ export default function Sidebar({ guildId, guild, questsCount = 0, shopCount = 0
   const isAdmin = pathname === `/dashboard/${guildId}/adminpanel`;
   const isAuditLogs = pathname === `/dashboard/${guildId}/auditlogs`;
   const isSettings = pathname === `/dashboard/${guildId}/settings`;
+  const isTickets = pathname === `/dashboard/${guildId}/tickets`;
 
   return (
     <aside className="w-72 bg-[#0e121b] border-r border-[#1c2333] flex flex-col justify-between p-4 fixed top-0 bottom-0 left-0 z-30">
@@ -143,6 +146,21 @@ export default function Sidebar({ guildId, guild, questsCount = 0, shopCount = 0
                 <ShoppingBag className="w-4 h-4" /> Shop
               </div>
               <span className="px-1.5 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-300 rounded font-bold">{shopCount}</span>
+            </Link>
+
+            {/* Yeni Eklenen Destek (Tickets) Sekmesi */}
+            <Link 
+              href={`/dashboard/${guildId}/tickets`}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition ${
+                isTickets 
+                  ? 'bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20' 
+                  : 'text-slate-400 hover:text-white hover:bg-[#141a27]'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <LifeBuoy className="w-4 h-4 text-emerald-400" /> Tickets
+              </div>
+              <span className="px-1.5 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-300 rounded font-bold">{ticketsCount}</span>
             </Link>
 
             <Link 

@@ -116,13 +116,23 @@ const giveawaySchema = new mongoose.Schema({
     ended: { type: Boolean, default: false }
 }, { timestamps: true });
 
-// 8. Bilet (Ticket) Semasi
+// 8. Bilet (Ticket) Semasi (Güncellenmiş Hali)
 const ticketSchema = new mongoose.Schema({
     guildId: { type: String, required: true },
     userId: { type: String, required: true },
+    username: { type: String, default: 'Bilinmiyor' },
     channelId: { type: String, required: true },
     topic: { type: String, default: '' },
-    status: { type: String, enum: ['open', 'closed'], default: 'open' }
+    status: { type: String, enum: ['open', 'closed'], default: 'open' },
+    messages: [
+        {
+            senderId: String,
+            senderName: String,
+            message: String,
+            isAdmin: { type: Boolean, default: false },
+            createdAt: { type: Date, default: Date.now }
+        }
+    ]
 }, { timestamps: true });
 
 // 9. Denetim Kaydi (Audit Log) Semasi

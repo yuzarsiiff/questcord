@@ -15,19 +15,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [guild, setGuild] = useState<any>(null);
   const [questsCount, setQuestsCount] = useState(0);
   const [shopCount, setShopCount] = useState(0);
+  const [ticketsCount, setTicketsCount] = useState(0); // <--- YENİ EKLENDİ
   const [loading, setLoading] = useState(true);
   const [authorized, setAuthorized] = useState<boolean | null>(null);
 
   const checkAuthAndFetchBasicData = async () => {
-  if (!session?.user) return;
-  try {
-     
-    // Sekme değiştirip geri gelindiğinde ekranı karartma, veriyi arkadan sessizce güncelle!
-    if (!guild) {
-      setLoading(true);
-    }
-    
-    const guildRes = await api.get(`/guilds/${guildId}`);
+    if (!session?.user) return;
+    try {
+      // Sekme değiştirip geri gelindiğinde ekranı karartma, veriyi arkadan sessizce güncelle!
+      if (!guild) {
+        setLoading(true);
+      }
+      
+      const guildRes = await api.get(`/guilds/${guildId}`);
       
       if (!guildRes.data.success) {
         setAuthorized(false);
@@ -38,14 +38,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       setGuild(guildRes.data.guild);
       setAuthorized(true);
 
-      // Yan menüdeki rozetler (sayılar) için adetleri çekelim
-      const [questsRes, shopRes] = await Promise.all([
+      const adminId = (session?.user as any)?.id || (session?.user as any)?.sub;
+
+      // Yan menüdeki rozetler (sayılar) için adetleri çekelim (Quests, Shop, Tickets)
+      const [questsRes, shopRes, ticketsRes] = await Promise.all([
         api.get(`/guilds/${guildId}/quests`).catch(() => ({ data: { success: false, data: [] } })),
-        api.get(`/guilds/${guildId}/shop`).catch(() => ({ data: { success: false, data: [] } }))
+        api.get(`/guilds/${guildId}/shop`).catch(() => ({ data: { success: false, data: [] } })),
+        api.get(`/guilds/${guildId}/tickets?adminId=${adminId}`).catch(() => ({ data: { success: false, data: [] } }))
       ]);
 
       if (questsRes.data.success) setQuestsCount(questsRes.data.data.length);
       if (shopRes.data.success) setShopCount(shopRes.data.data.length);
+      if (ticketsRes.data.success) setTicketsCount(ticketsRes.data.data.length); // <--- YENİ EKLENDİ
 
     } catch (err) {
       console.error('Yetki hatası:', err);
@@ -55,7 +59,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   };
 
-  // YENİ EKLENEN: Sinyal geldiği an veritabanını beklemeden sayıyı yerel olarak +1 veya -1 yapar
+  // Sinyal geldiği an veritabanını beklemeden sayıyı yerel olarak güncelleyen dinleyiciler
   useEffect(() => {
     const handleQuestUpdate = (e: any) => {
       if (e.detail === 'increase') setQuestsCount(prev => prev + 1);
@@ -67,15 +71,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       if (e.detail === 'decrease') setShopCount(prev => Math.max(0, prev - 1));
     };
 
+    const handleUpdateSidebar = () => {
+      checkAuthAndFetchBasicData();
+    };
+
     window.addEventListener('questUpdate', handleQuestUpdate);
     window.addEventListener('shopUpdate', handleShopUpdate);
+    window.addEventListener('updateSidebar', handleUpdateSidebar);
 
     return () => {
       window.removeEventListener('questUpdate', handleQuestUpdate);
       window.removeEventListener('shopUpdate', handleShopUpdate);
+      window.removeEventListener('updateSidebar', handleUpdateSidebar);
     };
   }, []);
-
 
   useEffect(() => {
     if (status === 'authenticated' && guildId) {
@@ -133,12 +142,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen bg-[#0b0e14] text-slate-200 flex font-sans selection:bg-emerald-500/30 selection:text-emerald-300">
       
-      {/* 1. ADIMDA YAPTIĞIMIZ SIDEBAR */}
+      {/* SIDEBAR */}
       <Sidebar 
         guildId={guildId} 
         guild={guild} 
         questsCount={questsCount} 
         shopCount={shopCount} 
+        ticketsCount={ticketsCount}
         onRefresh={checkAuthAndFetchBasicData} 
       />
 
@@ -165,10 +175,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        {/* 
-          DİĞER SAYFALARIN EKRANA BASILACAĞI YER 
-          (Örn: quests/page.tsx içeriği bu {children} kısmına gelir)
-        */}
+        {/* ALT SAYFA İÇERİĞİ */}
         <div className="p-8 max-w-6xl w-full mx-auto space-y-8">
           {children}
         </div>

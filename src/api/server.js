@@ -2,7 +2,24 @@ const express = require('express');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
-const { RoleQuestTemplate, Item, User, Quest, AuditLog } = require('../database/db');
+const { RoleQuestTemplate, Item, User, Quest, AuditLog, Ticket, GuildConfig } = require('../database/db');
+
+// Sunucunun premium seviyesini ve haklarını veritabanından çeken fonksiyon
+async function getGuildTier(guildId) {
+    const config = await GuildConfig.findOne({ guildId });
+    if (!config) return 0; // Kayıt yoksa varsayılan Free (0)
+    
+    // Eğer süresi dolmuşsa free'ye düşür
+    if (config.premiumExpiresAt && new Date() > config.premiumExpiresAt) {
+        return 0;
+    }
+    
+    if (config.premiumTier === 'tier1' || config.premiumTier === 1) return 1;
+    if (config.premiumTier === 'tier2' || config.premiumTier === 2) return 2;
+    if (config.premiumTier === 'tier3' || config.premiumTier === 3) return 3;
+    
+    return config.isPremium ? 1 : 0;
+}
 
 function startApiServer(client) {
     const app = express();
@@ -15,7 +32,6 @@ function startApiServer(client) {
     const allowedOrigins = [
         'http://localhost:3000',          // Yerel bilgisayar testi için
         'http://77.90.53.245:3000'        // Sunucu IP adresin
-        // 'https://senindomainin.com'    // İleride alan adı alırsan buraya ekleyebilirsin
     ];
 
     app.use(cors({
@@ -26,7 +42,7 @@ function startApiServer(client) {
                 callback(new Error('CORS Politikası Nedeniyle Engellendi!'));
             }
         },
-        credentials: true,                    
+        credentials: true,                        
         methods: ['GET', 'POST', 'DELETE', 'PUT'], 
         allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-id'] 
     }));
@@ -114,6 +130,19 @@ function startApiServer(client) {
             if (!adminMember || !adminMember.permissions.has('Administrator')) {
                 return res.status(403).json({ success: false, error: 'Bu islemi gerceklestirmek icin sunucuda Yonetici yetkisine sahip olmalisiniz.' });
             }
+
+            // --- PREMIUM SINIR KONTROLÜ ---
+            const tier = await getGuildTier(guildId);
+            const currentQuestsCount = await RoleQuestTemplate.countDocuments({ guildId });
+
+            // Free (Tier 0) kullanıcılar en fazla 3 görev ekleyebilir
+            if (tier === 0 && currentQuestsCount >= 3) {
+                return res.status(403).json({ 
+                    success: false, 
+                    error: 'Ücretsiz sürümde en fazla 3 görev ekleyebilirsiniz. Sınırsız görev için sunucunuzu Premium yükseltin!' 
+                });
+            }
+            // -----------------------------
 
             const newQuest = await RoleQuestTemplate.create({
                 guildId,
@@ -279,6 +308,63 @@ function startApiServer(client) {
             }
 
             res.json({ success: true, message: 'Esya silindi.' });
+        } catch (err) {
+            res.status(500).json({ success: false, error: err.message });
+        }
+    });
+
+    // --- GÜVENLİ TICKET API'LERİ ---
+    app.get('/api/guilds/:guildId/tickets', async (req, res) => {
+        try {
+            const { guildId } = req.params;
+            const { adminId } = req.query;
+
+            if (!adminId) return res.status(401).json({ success: false, error: 'Yetkilendirme kimligi eksik.' });
+
+            const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+            if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
+
+            const adminMember = await guild.members.fetch(adminId).catch(() => null);
+            if (!adminMember || !adminMember.permissions.has('Administrator')) {
+                return res.status(403).json({ success: false, error: 'Yönetici yetkiniz yok.' });
+            }
+
+            const tickets = await Ticket.find({ guildId }).sort({ createdAt: -1 });
+            res.json({ success: true, data: tickets });
+        } catch (err) {
+            res.status(500).json({ success: false, error: err.message });
+        }
+    });
+
+    app.post('/api/guilds/:guildId/tickets/:ticketId/messages', strictLimiter, async (req, res) => {
+        try {
+            const { guildId, ticketId } = req.params;
+            const { message, adminId } = req.body;
+
+            if (!adminId || !message) return res.status(400).json({ success: false, error: 'Eksik parametre.' });
+
+            const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
+            if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
+
+            const adminMember = await guild.members.fetch(adminId).catch(() => null);
+            if (!adminMember || !adminMember.permissions.has('Administrator')) {
+                return res.status(403).json({ success: false, error: 'Yönetici yetkiniz yok.' });
+            }
+
+            const ticket = await Ticket.findById(ticketId);
+            if (!ticket) return res.status(404).json({ success: false, error: 'Ticket bulunamadı.' });
+
+            const adminName = adminMember.user.globalName || adminMember.user.username;
+
+            ticket.messages.push({
+                senderId: adminId,
+                senderName: adminName,
+                message,
+                isAdmin: true
+            });
+
+            await ticket.save();
+            res.json({ success: true, data: ticket });
         } catch (err) {
             res.status(500).json({ success: false, error: err.message });
         }
