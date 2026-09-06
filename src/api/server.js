@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
+const { EmbedBuilder } = require('discord.js');
 const { RoleQuestTemplate, Item, User, Quest, AuditLog, Ticket, GuildConfig } = require('../database/db');
 
 // Sunucunun premium seviyesini ve haklarını veritabanından çeken fonksiyon
@@ -377,6 +378,8 @@ function startApiServer(client) {
                         .setTimestamp();
                     
                     await channel.send({ embeds: [embed] });
+                } else {
+                    console.log('Discord kanalı bulunamadı veya silinmiş:', ticket.channelId);
                 }
             } catch (discordErr) {
                 console.error('Discord kanala mesaj iletilemedi:', discordErr.message);
