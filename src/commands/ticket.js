@@ -15,7 +15,7 @@ module.exports = {
                 )
         )
         .addSubcommand(sub =>
-            sub.Name('close') // Türkçe karakter hatası olmasın diye setName dikkat
+            sub.setName('close') // BURASI DÜZELTİLDİ (setName)
                 .setDescription('Closes the current support ticket channel.')
         ),
 
