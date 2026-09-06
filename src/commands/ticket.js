@@ -40,12 +40,15 @@ module.exports = {
                     return interaction.editReply({ content: `❌ You already have an open support ticket channel: <#${existing.channelId}>` });
                 }
 
-                // 1. Find or automatically create the "Tickets" category
-                let category = guild.channels.cache.find(c => c.name.toLowerCase() === 'tickets' && c.type === ChannelType.GuildCategory);
+                // 1. Find or automatically create the "🎫 Tickets" category with emoji
+                let category = guild.channels.cache.find(c => c.name.toLowerCase() === '🎫 tickets' && c.type === ChannelType.GuildCategory);
+                if (!category) {
+                    category = guild.channels.cache.find(c => c.name.toLowerCase() === 'tickets' && c.type === ChannelType.GuildCategory);
+                }
                 
                 if (!category) {
                     category = await guild.channels.create({
-                        name: 'Tickets',
+                        name: '🎫 Tickets',
                         type: ChannelType.GuildCategory,
                         permissionOverwrites: [
                             {
@@ -58,7 +61,7 @@ module.exports = {
 
                 const channelName = `ticket-${user.username}`.toLowerCase().replace(/[^a-z0-9]/g, '');
                 
-                // 2. Create the channel under the "Tickets" category
+                // 2. Create the channel under the "🎫 Tickets" category
                 const ticketChannel = await guild.channels.create({
                     name: channelName,
                     type: ChannelType.GuildText,
