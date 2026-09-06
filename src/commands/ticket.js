@@ -16,7 +16,7 @@ module.exports = {
                 .addStringOption(option =>
                     option.setName('description')
                         .setDescription('Detailed explanation of your issue.')
-                        .setRequired(false)
+                        .setRequired(true) // BURASI ZORUNLU YAPILDI
                 )
         )
         .addSubcommand(sub =>
@@ -37,7 +37,7 @@ module.exports = {
         if (sub === 'open') {
             await interaction.deferReply({ ephemeral: true });
             const topic = interaction.options.getString('topic');
-            const detail = interaction.options.getString('description') || 'No additional details provided.';
+            const detail = interaction.options.getString('description');
             const username = user.globalName || user.username || 'Unknown';
 
             try {
@@ -83,7 +83,6 @@ module.exports = {
                         },
                         {
                             id: interaction.client.user.id,
-                            // BURASI DÜZELTİLDİ: Hatalı olan PermissionDestBits kaldırıldı
                             allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels],
                         },
                     ],
@@ -100,7 +99,7 @@ module.exports = {
                         {
                             senderId: user.id,
                             senderName: username,
-                            message: `**Topic:** ${topic}\n**Details:** ${detail}`,
+                            message: detail, 
                             isAdmin: false
                         }
                     ]
