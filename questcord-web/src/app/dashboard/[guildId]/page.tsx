@@ -111,7 +111,7 @@ export default function DashboardOverviewPage() {
 
         {/* Kart: Premium */}
         <Link 
-          href={`/premium?guildId=${guildId}`}
+          href={`/dashboard/${guildId}/premium`}
           className="p-6 bg-[#0e121b] hover:bg-[#121722] border border-[#1c2333] hover:border-[#2a344d] rounded-2xl transition flex flex-col justify-between space-y-6 group"
         >
           <div className="space-y-3">
