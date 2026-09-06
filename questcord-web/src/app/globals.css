@@ -24,3 +24,30 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* --- Modern ve Siteye Uyumlu Özel Kaydırma Çubuğu --- */
+
+/* Firefox için */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #374151 #111827; /* Tutacak rengi / Arka plan rengi */
+}
+
+/* Chrome, Edge ve Safari (Webkit) için */
+::-webkit-scrollbar {
+  width: 8px;  /* Dikey çubuk genişliği */
+  height: 8px; /* Yatay çubuk yüksekliği */
+}
+
+::-webkit-scrollbar-track {
+  background: #0b0f19; /* Panelin veya sayfanın koyu arka planına uygun renk */
+}
+
+::-webkit-scrollbar-thumb {
+  background: #374151; /* Çubuğun normal haldeki rengi (Koyu gri) */
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #10b981; /* Üzerine gelince sitenin yeşil vurgu rengi olsun */
+}
