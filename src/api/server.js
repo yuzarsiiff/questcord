@@ -245,6 +245,18 @@ function startApiServer(client) {
                 return res.status(403).json({ success: false, error: 'Bu islemi gerceklestirmek icin sunucuda Yonetici yetkisine sahip olmalisiniz.' });
             }
 
+            // --- PREMIUM SINIR KONTROLÜ (Mağaza için max 3 ürün) ---
+            const tier = await getGuildTier(guildId);
+            const currentItemsCount = await Item.countDocuments({ guildId });
+
+            if (tier === 0 && currentItemsCount >= 3) {
+                return res.status(403).json({ 
+                    success: false, 
+                    error: 'Ücretsiz sürümde mağazaya en fazla 3 ürün ekleyebilirsiniz. Sınırsız ürün için sunucunuzu Premium yükseltin!' 
+                });
+            }
+            // -----------------------------------------------------
+
             const newItem = await Item.create({
                 guildId,
                 name,
@@ -314,13 +326,18 @@ function startApiServer(client) {
         }
     });
 
-    // --- GÜVENLİ TICKET API'LERİ ---
+    // --- GÜVENLİ TICKET API'LERİ (Premium Zorunlu) ---
     app.get('/api/guilds/:guildId/tickets', async (req, res) => {
         try {
             const { guildId } = req.params;
             const { adminId } = req.query;
 
             if (!adminId) return res.status(401).json({ success: false, error: 'Yetkilendirme kimligi eksik.' });
+
+            const tier = await getGuildTier(guildId);
+            if (tier === 0) {
+                return res.status(403).json({ success: false, error: 'Web üzerinden Ticket yönetimi yalnızca Premium sunucular için aktiftir!' });
+            }
 
             const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
             if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
@@ -344,6 +361,11 @@ function startApiServer(client) {
             const { message, adminId } = req.body;
 
             if (!adminId || !message) return res.status(400).json({ success: false, error: 'Eksik parametre.' });
+
+            const tier = await getGuildTier(guildId);
+            if (tier === 0) {
+                return res.status(403).json({ success: false, error: 'Web üzerinden Ticket yönetimi yalnızca Premium sunucular için aktiftir!' });
+            }
 
             const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
             if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
@@ -398,6 +420,11 @@ function startApiServer(client) {
             const { adminId } = req.body;
 
             if (!adminId) return res.status(400).json({ success: false, error: 'Eksik parametre.' });
+
+            const tier = await getGuildTier(guildId);
+            if (tier === 0) {
+                return res.status(403).json({ success: false, error: 'Web üzerinden Ticket yönetimi yalnızca Premium sunucular için aktiftir!' });
+            }
 
             const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
             if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
@@ -536,13 +563,18 @@ function startApiServer(client) {
         }
     });
 
-    // Denetim Kayitlari (Audit Logs)
+    // Denetim Kayitlari (Audit Logs - Premium Zorunlu)
     app.get('/api/guilds/:guildId/audit-logs', async (req, res) => {
         try {
             const { guildId } = req.params;
             const { adminId, limit = 100, action: actionFilter } = req.query;
 
             if (!adminId) return res.status(401).json({ success: false, error: 'Yetkilendirme kimligi (adminId) eksik.' });
+
+            const tier = await getGuildTier(guildId);
+            if (tier === 0) {
+                return res.status(403).json({ success: false, error: 'Denetim kayıtları (Audit Logs) yalnızca Premium sunucular için kullanılabilir!' });
+            }
 
             const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);
             if (!guild) return res.status(404).json({ success: false, error: 'Sunucu bulunamadi.' });
