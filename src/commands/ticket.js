@@ -10,8 +10,13 @@ module.exports = {
                 .setDescription('Creates a new support ticket.')
                 .addStringOption(option =>
                     option.setName('topic')
-                        .setDescription('Describe your issue or request.')
+                        .setDescription('Main topic or title of your ticket.')
                         .setRequired(true)
+                )
+                .addStringOption(option =>
+                    option.setName('description')
+                        .setDescription('Detailed explanation of your issue.')
+                        .setRequired(false) // İsteğe bağlı
                 )
         )
         .addSubcommand(sub =>
@@ -31,7 +36,8 @@ module.exports = {
         // === /ticket open ===
         if (sub === 'open') {
             await interaction.deferReply({ ephemeral: true });
-            const konu = interaction.options.getString('topic');
+            const topic = interaction.options.getString('topic');
+            const detail = interaction.options.getString('description') || 'No additional details provided.';
             const username = user.globalName || user.username || 'Unknown';
 
             try {
@@ -77,7 +83,7 @@ module.exports = {
                         },
                         {
                             id: interaction.client.user.id,
-                            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels],
+                            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionDestBits?.ReadMessageHistory || PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels],
                         },
                     ],
                 });
@@ -87,13 +93,13 @@ module.exports = {
                     userId: user.id,
                     username: username,
                     channelId: ticketChannel.id,
-                    topic: konu,
+                    topic: topic,
                     status: 'open',
                     messages: [
                         {
                             senderId: user.id,
                             senderName: username,
-                            message: konu,
+                            message: `**Topic:** ${topic}\n**Details:** ${detail}`,
                             isAdmin: false
                         }
                     ]
@@ -102,7 +108,7 @@ module.exports = {
                 const embed = new EmbedBuilder()
                     .setColor('#10b981')
                     .setTitle('🎫 Support Ticket Created')
-                    .setDescription(`Hello ${user}, our support team will assist you as soon as possible.\n\n**Topic:** ${konu}\n\n🔒 To close this ticket, type: \`/ticket close\``)
+                    .setDescription(`Hello ${user}, our support team will assist you as soon as possible.\n\n**Topic:** ${topic}\n**Details:** ${detail}\n\n🔒 To close this ticket, type: \`/ticket close\``)
                     .setTimestamp();
 
                 await ticketChannel.send({ content: `${user}`, embeds: [embed] });
@@ -133,7 +139,7 @@ module.exports = {
                     await ticket.save();
                 }
 
-                await interaction.editReply({ content: '🔒 Closing this support ticket channel...' });
+                await interaction.editReply({ content: '🔒 Closing this support ticket channel ticket...' });
                 
                 setTimeout(async () => {
                     await channel.delete().catch(() => {});
