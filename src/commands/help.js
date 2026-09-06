@@ -17,7 +17,7 @@ module.exports = {
                 },
                 {
                     name: '🛒 Shop & Economy',
-                    value: '`/shop` — Lists items available in the server shop.\n`/_buy_` — Buys a specified item from the shop.\n`/inventory` — Shows the items you own in your inventory.'
+                    value: '`/shop` — Lists items available in the server shop.\n`/buy` — Buys a specified item from the shop.\n`/inventory` — Shows the items you own in your inventory.'
                 },
                 {
                     name: '🎫 Support & Giveaway',
